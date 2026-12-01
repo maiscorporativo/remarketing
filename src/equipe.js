@@ -272,3 +272,54 @@ export async function enviarAcompanhamentos({ origem = 'automático' } = {}) {
   }
   return { avisados };
 }
+
+// ---------------------------------------------------------------- 4. lead do formulário do portal (vem do n8n)
+/**
+ * Alguém enviou um formulário do portal abradilan.mais.tur.br (pacote, "não encontrou o hotel" ou /orcamento).
+ * O fluxo do n8n já agradeceu o lead (WhatsApp + e-mail); aqui a vendedora da vez é avisada.
+ * Se o telefone já é de um contato do remarketing com dona, o alerta vai para ela; senão, para a próxima da fila.
+ */
+function dadosFormulario(f) {
+  const nome = `${f.nome || ''} ${f.sobrenome || ''}`.trim() || 'Sem nome';
+  const data = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('/') : d);
+  return [
+    ['👤 Nome', nome],
+    ['🏢 Empresa', f.empresa], ['💼 Cargo', f.cargo],
+    ['📞 WhatsApp', f.telefone ? '+' + String(f.telefone).replace(/\D/g, '') : 'Não informado'],
+    ['✉️ E-mail', f.email],
+    ['💬 Aceita orçamento pelo WhatsApp', f.aceitaWhatsapp],
+    ['🏨 Hotel', f.hotel], ['🎟️ Participará como', f.participante], ['🛏️ Acomodação', f.acomodacao],
+    ['📍 Cidade de origem', f.cidade],
+    ['📅 Chegada', data(f.chegada)], ['📅 Saída', data(f.saida)],
+    ['👥 Pessoas', f.pessoas], ['🚐 Transfer', f.transfer], ['✈️ Passagem aérea', f.aereo],
+  ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
+}
+
+export function mensagemFormulario(f, vend) {
+  return `🚨 *NOVO LEAD — FORMULÁRIO PORTAL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n`
+    + `Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}\n\n`
+    + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝`;
+}
+export const mensagemFormularioCopia = (f, vend) =>
+  `📋 *Cópia — formulário Portal ABRADILAN*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}`;
+
+export async function alertaFormulario(f = {}, origem = 'n8n') {
+  if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
+  // o mesmo envio repetido (duplo clique, n8n repetindo a chamada) não gera alerta em dobro
+  const chave = 'form:' + (phoneKey(f.telefone) || String(f.email || '').toLowerCase());
+  const antes = ultimosAlertas.get(chave);
+  if (antes && Date.now() - antes < JANELA_REPETIDO) return { ok: true, repetido: true, mensagem: 'formulário repetido em menos de 10 minutos — ignorado' };
+  ultimosAlertas.set(chave, Date.now());
+  const c = contatoPorTelefone(f.telefone);
+  const p = c ? { ...c } : { lead_id: null, nome: f.nome, sobrenome: f.sobrenome, telefone: toWhatsapp(f.telefone) || String(f.telefone || '').replace(/\D/g, '') };
+  const acao = 'Alerta de formulário do portal';
+  const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v), acao, origem);
+  if (!vend) {
+    registrar({ nivel: 'erro', servico: 'botconversa', acao, p, mensagem: 'Nenhuma vendedora recebeu o alerta do formulário', origem });
+    return { ok: false, erro: 'nenhuma vendedora recebeu o alerta' };
+  }
+  const copias = await enviarCopias(p, mensagemFormularioCopia(f, vend), acao, vend, origem);
+  registrar({ nivel: 'ok', servico: 'botconversa', acao, p,
+    mensagem: `${f.origem || 'Portal'} → ${vend.nome} (${c ? 'dona do lead' : 'pela fila'})${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
+  return { ok: true, vendedora: vend.nome, leadDoRemarketing: !!c, copias };
+}

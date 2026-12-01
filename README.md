@@ -61,6 +61,13 @@ Também vale para os dois:
 - As variáveis `ACOMPANHAMENTO_*` estão descritas em `.env.example`.
 - Para ver uma prévia, sem enviar nada: `node --env-file=.env src/index.js --acompanhamento-previa`.
 
+3. **Lead dos formulários do portal.** Quem envia um formulário de `abradilan.mais.tur.br` (página de pacote,
+   "Não encontrou o hotel" ou `/orcamento`) aciona o fluxo do n8n "Portal Abradilan: Lead". O fluxo manda o WhatsApp
+   e o e-mail de agradecimento para o lead e chama `POST /api/lead-formulario` com o cabeçalho `X-Cron-Token`.
+   O sistema avisa a vendedora da vez, com os dados do formulário. Se o telefone já é de um contato do remarketing,
+   o aviso vai para a dona dele. Envio repetido em menos de 10 minutos é ignorado. O fluxo está em
+   `deploy/n8n-portal-abradilan-formularios.json`, fora do git porque contém o token e a chave do Botconversa.
+
 **Carga inicial (uma vez só):** os leads que já tinham recebido o WhatsApp antes deste recurso vão num único
 resumo para `CARGA_INICIAL_PARA`, sem passar pelas vendedoras, e ficam marcados como avisados.
 Enquanto esse resumo não sai, o aviso do dia seguinte espera.

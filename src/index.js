@@ -18,7 +18,7 @@ import { toWhatsapp, phoneKey } from './phone.js';
 import { startPainel } from './painel.js';
 import { aplicarFiltro, salvarFiltro } from './filtro.js';
 import { registrar, NOME_SERVICO } from './eventos.js';
-import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead, redistribuir as redistribuirLeads } from './equipe.js';
+import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead, alertaFormulario, redistribuir as redistribuirLeads } from './equipe.js';
 
 const args = new Set(process.argv.slice(2));
 // --dry-run (npm run previa) = nunca envia, nem pelo painel
@@ -236,6 +236,11 @@ const controles = {
   async alertaLead(dados) {
     if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
     return alertaLead(dados, 'n8n');
+  },
+  /** n8n avisa que alguém enviou um formulário do portal: alerta para a vendedora da vez */
+  async alertaFormulario(dados) {
+    if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
+    return alertaFormulario(dados, 'n8n');
   },
   // cicloRodando=false quando só o painel está aberto (npm run painel): o modo automático só age com npm start
   estado: () => ({ automatico: automatico(), podeEnviar: podeEnviar(), previaForcada: PREVIA_FORCADA, cicloRodando: !args.has('--painel'), envio }),

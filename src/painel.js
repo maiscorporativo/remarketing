@@ -11,6 +11,7 @@
  *   GET /eventos.csv    → relatório de atividades em planilha
  *   POST /api/cron      → executa uma verificação (para agendador externo, com CRON_TOKEN)
  *   POST /api/alerta-lead → lead pediu atendimento (vem do n8n, com CRON_TOKEN): alerta para a vendedora dona do lead
+ *   POST /api/lead-formulario → formulário do portal enviado (vem do n8n, com CRON_TOKEN): alerta para a vendedora da vez
  *   POST /api/redistribuir → {desde, ate} (com CRON_TOKEN): leads do período vão para as vendedoras pelo rodízio
  */
 import http from 'node:http';
@@ -172,6 +173,18 @@ export function startPainel(ctrl) {
       let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
       if (!String(b.telefone || '').replace(/\D/g, '')) return json(res, 400, { erro: 'informe o telefone do lead' });
       try { return json(res, 200, await ctrl.alertaLead({ nome: String(b.nome || '').trim(), sobrenome: String(b.sobrenome || '').trim(), telefone: String(b.telefone) })); }
+      catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
+    }
+    // n8n (fluxo "Portal Abradilan: Lead"): alguém enviou um formulário do portal → alerta para a vendedora da vez
+    if (url.pathname === '/api/lead-formulario' && req.method === 'POST') {
+      if (!cronToken || !same(req.headers['x-cron-token'] || '', cronToken)) return json(res, 403, { erro: 'token inválido' });
+      let body = ''; for await (const ch of req) { body += ch; if (body.length > 16384) return json(res, 413, { erro: 'corpo grande demais' }); }
+      let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
+      const s = (k) => String(b[k] ?? '').trim().slice(0, 300);
+      if (!s('telefone').replace(/\D/g, '') && !s('email')) return json(res, 400, { erro: 'informe o telefone ou o e-mail do lead' });
+      const campos = ['nome', 'sobrenome', 'telefone', 'email', 'empresa', 'cargo', 'aceitaWhatsapp', 'hotel', 'participante', 'acomodacao',
+        'cidade', 'chegada', 'saida', 'pessoas', 'transfer', 'aereo', 'origem'];
+      try { return json(res, 200, await ctrl.alertaFormulario(Object.fromEntries(campos.map((k) => [k, s(k)])))); }
       catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
     }
     // redistribuição manual (com CRON_TOKEN): leads que receberam o WhatsApp num período → vendedoras pelo rodízio
