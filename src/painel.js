@@ -11,6 +11,7 @@
  *   GET /eventos.csv    → relatório de atividades em planilha
  *   POST /api/cron      → executa uma verificação (para agendador externo, com CRON_TOKEN)
  *   POST /api/alerta-lead → lead pediu atendimento (vem do n8n, com CRON_TOKEN): alerta para a vendedora dona do lead
+ *   POST /api/redistribuir → {desde, ate} (com CRON_TOKEN): leads do período vão para as vendedoras pelo rodízio
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -171,6 +172,16 @@ export function startPainel(ctrl) {
       let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
       if (!String(b.telefone || '').replace(/\D/g, '')) return json(res, 400, { erro: 'informe o telefone do lead' });
       try { return json(res, 200, await ctrl.alertaLead({ nome: String(b.nome || '').trim(), sobrenome: String(b.sobrenome || '').trim(), telefone: String(b.telefone) })); }
+      catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
+    }
+    // redistribuição manual (com CRON_TOKEN): leads que receberam o WhatsApp num período → vendedoras pelo rodízio
+    if (url.pathname === '/api/redistribuir' && req.method === 'POST') {
+      if (!cronToken || !same(req.headers['x-cron-token'] || '', cronToken)) return json(res, 403, { erro: 'token inválido' });
+      let body = ''; for await (const ch of req) { body += ch; if (body.length > 4096) return json(res, 413, { erro: 'corpo grande demais' }); }
+      let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
+      const d = new Date(b.desde), a = b.ate ? new Date(b.ate) : new Date();
+      if (Number.isNaN(d.getTime()) || Number.isNaN(a.getTime()) || d >= a) return json(res, 400, { erro: 'informe "desde" (e opcionalmente "ate") em ISO' });
+      try { return json(res, 200, await ctrl.redistribuir({ desde: d.toISOString(), ate: a.toISOString() })); }
       catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
     }
     if (url.pathname === '/saude') return json(res, 200, { ok: true, em: new Date().toISOString() });

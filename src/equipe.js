@@ -215,6 +215,29 @@ export async function cargaInicial({ origem = 'sistema' } = {}) {
     mensagem: `${leads.length} lead(s) em um resumo para ${para?.nome || 'ninguém'}${todos.length > leads.length ? ` · ${todos.length - leads.length} já inscrito(s), fora do resumo` : ''}`, origem });
   return { feita: true, leads: leads.length };
 }
+/**
+ * Redistribui pelo rodízio os leads que receberam o WhatsApp entre `desde` e `ate` (ISO), com o mesmo aviso
+ * do dia seguinte (para a dona + cópias). Pula inscritos. Quem receber aqui não recebe de novo no aviso das 9h.
+ */
+export async function redistribuir({ desde, ate = now(), origem = 'manual' } = {}) {
+  if (!vendedoras().length) throw new Error('ACOMPANHAMENTO_VENDEDORAS não configurado');
+  const leads = db.prepare(`SELECT * FROM contatos WHERE status = 'enviado' AND enviado_em >= ? AND enviado_em < ?
+    AND (ultimo_erro IS NULL OR ultimo_erro NOT LIKE 'mesmo WhatsApp do contato%') ORDER BY enviado_em`).all(desde, ate);
+  const marcar = db.prepare('UPDATE contatos SET acompanhamento_em = ? WHERE lead_id = ?');
+  const acao = 'Redistribuição para as vendedoras';
+  const resultado = [];
+  for (const p of leads) {
+    if (p.convertido_em) { resultado.push({ lead: p.nome, vendedora: null, motivo: 'já inscrito' }); continue; }
+    const vend = await enviarParaDona(p, (v) => mensagemVendedora(p, v), acao, origem);
+    if (!vend) { resultado.push({ lead: p.nome, vendedora: null, motivo: 'nenhuma vendedora recebeu' }); continue; }
+    marcar.run(now(), p.lead_id);
+    const copias = await enviarCopias(p, mensagemCopia(p, vend), acao, vend, origem);
+    registrar({ nivel: 'ok', servico: 'botconversa', acao, p, mensagem: `Enviado para ${vend.nome} (rodízio)${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
+    resultado.push({ lead: `${p.nome} ${p.sobrenome || ''}`.trim(), vendedora: vend.nome, copias });
+  }
+  return { ok: true, total: leads.length, resultado };
+}
+
 const equipeUnica = (x) => (Array.isArray(x) ? x[0] : x) || null;
 
 /** Envia os avisos do dia seguinte. Devolve quantos leads foram avisados. */

@@ -18,7 +18,7 @@ import { toWhatsapp, phoneKey } from './phone.js';
 import { startPainel } from './painel.js';
 import { aplicarFiltro, salvarFiltro } from './filtro.js';
 import { registrar, NOME_SERVICO } from './eventos.js';
-import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead } from './equipe.js';
+import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead, redistribuir as redistribuirLeads } from './equipe.js';
 
 const args = new Set(process.argv.slice(2));
 // --dry-run (npm run previa) = nunca envia, nem pelo painel
@@ -227,6 +227,11 @@ const controles = {
     return { executado: true, ultimoCiclo: getState('ultimoCiclo') };
   },
   proximos: (n, soFalhas) => proximos(n, soFalhas),
+  /** Redistribui pelo rodízio os leads de um período (na fila, para não cruzar com o ciclo) */
+  redistribuir(opts) {
+    if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
+    return serial(() => redistribuirLeads(opts));
+  },
   /** n8n avisa que o lead tocou no botão de atendimento: o alerta vai para a dona do lead */
   async alertaLead(dados) {
     if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
