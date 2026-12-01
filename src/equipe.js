@@ -301,7 +301,7 @@ export function mensagemFormulario(f, vend) {
     + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝`;
 }
 export const mensagemFormularioCopia = (f, vend) =>
-  `📋 *Cópia — formulário Portal ABRADILAN*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}`;
+  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}`;
 
 export async function alertaFormulario(f = {}, origem = 'n8n') {
   if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
