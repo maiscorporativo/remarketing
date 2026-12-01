@@ -18,6 +18,7 @@ import { toWhatsapp, phoneKey } from './phone.js';
 import { startPainel } from './painel.js';
 import { aplicarFiltro, salvarFiltro } from './filtro.js';
 import { registrar, NOME_SERVICO } from './eventos.js';
+import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead } from './equipe.js';
 
 const args = new Set(process.argv.slice(2));
 // --dry-run (npm run previa) = nunca envia, nem pelo painel
@@ -169,6 +170,8 @@ async function disparar({ max = config.maxPorCiclo, real = false, soFalhas = fal
       await mautic.addTag(p.lead_id, config.mautic.tag).catch((e) => ev('aviso', 'mautic', 'Etiquetar contato no Mautic', p, `etiqueta "${config.mautic.tag}" não aplicada: ${e.message}`));
     }
     mark.run(bcOk, crmOk, ok ? 'enviado' : 'erro', erros.join(' | ') || null, ok ? now() : p.enviado_em, now(), p.lead_id);
+    // o lead ganha a dona (vendedora) pelo rodízio: alerta e aviso do dia seguinte vão sempre para ela
+    if (ok) { const v = donaDoLead(p); if (v) ev('info', 'sistema', 'Vendedora do lead', p, `${v.nome} (rodízio)`); }
     if (!ok && tentativa >= MAX_TENTATIVAS) ev('erro', 'sistema', 'Desistência', p, `${MAX_TENTATIVAS} tentativas sem sucesso — o contato não será mais tentado automaticamente`);
     log(ok ? '✔' : '✖', p.lead_id, p.nome, p.telefone, erros.join(' | '));
     progresso?.(ok, erros.join(' | '));
@@ -224,6 +227,11 @@ const controles = {
     return { executado: true, ultimoCiclo: getState('ultimoCiclo') };
   },
   proximos: (n, soFalhas) => proximos(n, soFalhas),
+  /** n8n avisa que o lead tocou no botão de atendimento: o alerta vai para a dona do lead */
+  async alertaLead(dados) {
+    if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
+    return alertaLead(dados, 'n8n');
+  },
   // cicloRodando=false quando só o painel está aberto (npm run painel): o modo automático só age com npm start
   estado: () => ({ automatico: automatico(), podeEnviar: podeEnviar(), previaForcada: PREVIA_FORCADA, cicloRodando: !args.has('--painel'), envio }),
   setAutomatico(on) {
@@ -279,6 +287,13 @@ async function ciclo() {
   await etapaCiclo('mautic', 'Atualizar contatos', () => refreshContatos(inscritos));
   const real = automatico();
   const d = await disparar({ real, origem: 'automático', lote: real ? `A${Date.now().toString(36)}` : null });
+  // aviso do dia seguinte para a equipe (independe do botão de envios automáticos: avisa sobre quem JÁ recebeu)
+  if (podeEnviar()) {
+    try {
+      const a = await enviarAcompanhamentos();
+      if (a.avisados) log(`📌 aviso do dia seguinte: ${a.avisados} lead(s) repassado(s) à equipe`);
+    } catch (e) { log('erro no aviso do dia seguinte:', e.message); registrar({ nivel: 'erro', servico: 'sistema', acao: 'Aviso do dia seguinte', mensagem: e.message }); }
+  }
   setState('ultimoCiclo', { em: now(), ...c, ...d });
   log(`ciclo: ${c.hitsLidos} clique(s) lido(s), ${c.cliquesNovos} novo(s) no site via ${c.emailsAlvo} e-mail(s) [ABRADILAN] | ${d.enviados} disparo(s), ${d.aguardando} aguardando prazo`);
   // só registra ciclos em que algo aconteceu (evita poluir o relatório a cada 15 min)
@@ -298,6 +313,17 @@ function relatorio() {
 async function main() {
   if (args.has('--report')) return relatorio();
   if (args.has('--painel')) return startPainel(controles);
+  // mostra quem receberia o aviso do dia seguinte e o texto (não envia nada)
+  if (args.has('--acompanhamento-previa')) {
+    const a = config.acompanhamento;
+    console.log(`Ativo: ${a.ativo} · hora: ${a.hora}h · vendedoras: ${a.vendedoras.map((v) => v.nome).join(', ')} · cópia: ${a.copia.map((v) => v.nome).join(', ') || 'ninguém'}`);
+    const l = pendentesAcompanhamento({ ignorarHora: true });
+    console.table(l.map((p) => ({ id: p.lead_id, nome: `${p.nome} ${p.sobrenome}`.trim(), dona: p.vendedora || '(próxima da fila)', enviado_em: p.enviado_em, inscrito: !!p.convertido_em })));
+    const ex = l[0] || { nome: 'Maria', sobrenome: 'Silva', empresa: 'Farmácia Exemplo', telefone: '5511999999999', email: 'maria@exemplo.com', email_origem: '[ABRADILAN] Exemplo', enviado_em: now() };
+    const v = a.vendedoras.find((x) => x.nome === ex.vendedora) || a.vendedoras[getState('rodizioPos', 0) % a.vendedoras.length];
+    console.log('\n--- para a vendedora ---\n' + mensagemVendedora(ex, v) + '\n\n--- cópia ---\n' + mensagemCopia(ex, v));
+    return;
+  }
   if (args.has('--botconversa-check')) { const r = await listBotconversa(); console.log(JSON.stringify(r, null, 2)); return; }
   if (args.has('--payload-exemplo')) { console.log(JSON.stringify(payload({ lead_id: 1, nome: 'Maria', sobrenome: 'Silva', email: 'maria@exemplo.com', telefone: '5511999999999', empresa: 'Empresa X', email_origem: '[ABRADILAN] ...', ultimo_clique: '2026-11-25 10:00:00' }), null, 2)); return; }
 

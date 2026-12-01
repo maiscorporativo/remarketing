@@ -137,6 +137,21 @@ export async function sendCrm(p) {
   return { ...(typeof r === 'object' ? r : {}), resumo: `Negócio ${acao}${r?.deal_id ? ` · id ${r.deal_id}` : ''}` };
 }
 
+/** Mensagem de texto para alguém da equipe (o número precisa estar cadastrado na conta do Botconversa) */
+const idsEquipe = new Map();
+export async function enviarTextoEquipe(phone, texto) {
+  let id = idsEquipe.get(phone);
+  if (!id) {
+    const sub = await etapa('botconversa', 'Buscar vendedora no Botconversa', async () => {
+      try { return await bc('GET', `/subscriber/get_by_phone/${phone}/`); }
+      catch (e) { if (e.status === 404) return null; throw e; }
+    });
+    if (!sub?.id) throw new FalhaServico('botconversa', 'Buscar vendedora no Botconversa', `o número ${phone} não está cadastrado no Botconversa`);
+    id = sub.id; idsEquipe.set(phone, id);
+  }
+  await etapa('botconversa', 'Enviar aviso para a equipe', () => bc('POST', `/subscriber/${id}/send_message/`, { type: 'text', value: texto }));
+}
+
 export async function listBotconversa() {
   const [flows, tags] = await Promise.all([bc('GET', '/flows/'), bc('GET', '/tags/').catch(() => [])]);
   return { flows, tags };

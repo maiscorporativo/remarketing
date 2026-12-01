@@ -36,6 +36,37 @@ O webhook recebe um JSON com estes campos: `nome_completo`, `email`, `telefone` 
 `origem`, `campanha`, `email_clicado`, `data_clique` (horário de Brasília), `mautic_id` e `observacao`.
 Para ver um exemplo, rode `node --env-file=.env src/index.js --payload-exemplo`.
 
+## Equipe comercial: uma fila só (rodízio)
+
+O código fica em `src/equipe.js`. Quando um lead recebe o WhatsApp automático, ele ganha uma **dona**: a próxima
+vendedora do rodízio. O rodízio segue a ordem de `ACOMPANHAMENTO_VENDEDORAS`. A partir daí, tudo sobre aquele lead
+vai para a dona dele:
+
+1. **Alerta de lead interessado.** O lead toca no botão de atendimento do fluxo do Botconversa. O Botconversa
+   chama o n8n, que chama `POST /api/alerta-lead` com o cabeçalho `X-Cron-Token`. O sistema envia o alerta para a
+   dona do lead. O fluxo do n8n está em `deploy/n8n-alerta-lead-fila-unica.json`, que fica fora do git porque
+   contém o token. Se o mesmo telefone pedir atendimento de novo em menos de 10 minutos, o pedido é ignorado.
+   Lead que não veio do remarketing também usa a mesma fila.
+2. **Aviso do dia seguinte.** Todo dia, a partir das 9h (horário de Brasília), sai um aviso sobre cada lead que
+   recebeu o WhatsApp antes de hoje, para a dona dele.
+   - Quem se inscreveu no formulário não recebe aviso.
+   - Leads com mais de `ACOMPANHAMENTO_DIAS_MAX` dias (padrão 3) não recebem aviso.
+   - O aviso não depende do botão de envios automáticos.
+
+Também vale para os dois:
+
+- Quem está em `ACOMPANHAMENTO_COPIA` recebe cópia de tudo, com o nome da vendedora.
+- Se a mensagem não chegar para a dona, ela vai para a próxima vendedora, que passa a ser a dona do lead.
+- Tudo fica registrado no relatório de atividades.
+- As variáveis `ACOMPANHAMENTO_*` estão descritas em `.env.example`.
+- Para ver uma prévia, sem enviar nada: `node --env-file=.env src/index.js --acompanhamento-previa`.
+
+**Carga inicial (uma vez só):** os leads que já tinham recebido o WhatsApp antes deste recurso vão num único
+resumo para `CARGA_INICIAL_PARA`, sem passar pelas vendedoras, e ficam marcados como avisados.
+Enquanto esse resumo não sai, o aviso do dia seguinte espera.
+
+Os números da equipe precisam estar cadastrados na mesma conta do Botconversa (199342).
+
 ## Painel de acompanhamento
 
 O painel sobe junto com `npm start`. Para abrir só o painel, rode `npm run painel`.

@@ -26,7 +26,26 @@ export const config = {
     webhookUrl: env.BOTCONVERSA_WEBHOOK_URL || '',
   },
   crmWebhookUrl: env.CRM_WEBHOOK_URL || '',
+  // aviso do dia seguinte para a equipe comercial (src/equipe.js)
+  acompanhamento: {
+    ativo: !/^(0|false|nao|não)$/i.test(env.ACOMPANHAMENTO_ATIVO ?? '1'),
+    hora: Math.min(23, Math.max(0, num(env.ACOMPANHAMENTO_HORA, 9))),
+    diasMax: Math.max(1, num(env.ACOMPANHAMENTO_DIAS_MAX, 3)),
+    // telefones da equipe ficam só nas variáveis de ambiente (nunca no código/GitHub)
+    vendedoras: equipe(env.ACOMPANHAMENTO_VENDEDORAS),
+    copia: equipe(env.ACOMPANHAMENTO_COPIA),
+    // leads que já tinham recebido o WhatsApp antes do recurso: um resumo único, uma vez, só para esta pessoa
+    cargaInicialPara: equipe(env.CARGA_INICIAL_PARA),
+  },
 };
+
+/** "Nome:5511999999999, Outro:55..." → [{ nome, phone }] */
+function equipe(s) {
+  return String(s || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [nome, tel] = x.split(':').map((y) => y.trim());
+    return { nome, phone: String(tel || '').replace(/\D/g, '') };
+  }).filter((x) => x.nome && x.phone.length >= 12);
+}
 
 export function checkConfig({ needSenders }) {
   const errs = [];

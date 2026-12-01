@@ -10,6 +10,7 @@
  *   GET /api/eventos    → relatório de atividades (filtros: periodo, servico, nivel, q)
  *   GET /eventos.csv    → relatório de atividades em planilha
  *   POST /api/cron      → executa uma verificação (para agendador externo, com CRON_TOKEN)
+ *   POST /api/alerta-lead → lead pediu atendimento (vem do n8n, com CRON_TOKEN): alerta para a vendedora dona do lead
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -162,6 +163,15 @@ export function startPainel(ctrl) {
     if (url.pathname === '/api/cron') {
       if (!cronToken || !same(req.headers['x-cron-token'] || url.searchParams.get('token') || '', cronToken)) return json(res, 403, { erro: 'token inválido' });
       try { return json(res, 200, { ok: true, ...(await ctrl.cicloAgora()) }); } catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
+    }
+    // n8n (fluxo "Alerta Lead"): o lead tocou no botão de atendimento → alerta para a vendedora dona do lead
+    if (url.pathname === '/api/alerta-lead' && req.method === 'POST') {
+      if (!cronToken || !same(req.headers['x-cron-token'] || '', cronToken)) return json(res, 403, { erro: 'token inválido' });
+      let body = ''; for await (const ch of req) { body += ch; if (body.length > 16384) return json(res, 413, { erro: 'corpo grande demais' }); }
+      let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
+      if (!String(b.telefone || '').replace(/\D/g, '')) return json(res, 400, { erro: 'informe o telefone do lead' });
+      try { return json(res, 200, await ctrl.alertaLead({ nome: String(b.nome || '').trim(), sobrenome: String(b.sobrenome || '').trim(), telefone: String(b.telefone) })); }
+      catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
     }
     if (url.pathname === '/saude') return json(res, 200, { ok: true, em: new Date().toISOString() });
 
