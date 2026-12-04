@@ -20,7 +20,21 @@ for (const sql of [
   'ALTER TABLE contatos ADD COLUMN alerta_em TEXT',
   'ALTER TABLE contatos ADD COLUMN acompanhamento_em TEXT',
   'ALTER TABLE contatos ADD COLUMN acompanhamento_tentativas INTEGER DEFAULT 0',
+  'ALTER TABLE contatos ADD COLUMN crm_deal_id TEXT',
+  'ALTER TABLE contatos ADD COLUMN crm_contact_id TEXT',
 ]) { try { db.exec(sql); } catch { /* já existe */ } }
+
+// ids do negócio e do contato no CRM: grava no disparo; para os leads antigos, recupera o do negócio do relatório ("Negócio criado · id ...")
+export const salvarDealId = (leadId, dealId, contactId) => {
+  if (!leadId) return;
+  if (dealId) db.prepare('UPDATE contatos SET crm_deal_id = ? WHERE lead_id = ?').run(String(dealId), leadId);
+  if (contactId) db.prepare('UPDATE contatos SET crm_contact_id = ? WHERE lead_id = ?').run(String(contactId), leadId);
+};
+try {
+  const evs = db.prepare(`SELECT e.lead_id, e.mensagem FROM eventos e JOIN contatos c ON c.lead_id = e.lead_id
+    WHERE c.crm_deal_id IS NULL AND e.servico = 'crm' AND e.nivel = 'ok' AND e.mensagem LIKE '%· id %' ORDER BY e.em`).all();
+  for (const e of evs) { const m = /· id ([\w-]+)\s*$/.exec(e.mensagem); if (m) salvarDealId(e.lead_id, m[1]); }
+} catch { /* tabela de eventos ainda não existe */ }
 
 const MAX_TENTATIVAS = 3;
 const BRT = -3 * 36e5; // Brasília, sem horário de verão
@@ -98,13 +112,28 @@ function dadosLead(p) {
   ].filter(Boolean).join('\n');
 }
 
+/** Links clicáveis no WhatsApp: o negócio no CRM e a conversa direta com o lead */
+export function linksLead(p) {
+  const tel = String(p.telefone || '').replace(/\D/g, '');
+  // CRM_NEGOCIO_URL usa {deal} (id do negócio) ou {contact} (id do contato); {id} = {deal}
+  const modelo = config.crmNegocioUrl || '';
+  const precisa = /\{contact\}/.test(modelo) ? p.crm_contact_id : p.crm_deal_id;
+  const crm = modelo && precisa ? modelo.replace(/\{(id|deal)\}/g, encodeURIComponent(p.crm_deal_id || ''))
+    .replace(/\{contact\}/g, encodeURIComponent(p.crm_contact_id || '')) : null;
+  return [
+    crm ? `🔗 *Abrir no CRM:* ${crm}` : null,
+    tel.length >= 12 ? `💬 *Chamar no WhatsApp:* https://wa.me/${tel}` : null,
+  ].filter(Boolean).join('\n');
+}
+const comLinks = (p) => { const l = linksLead(p); return l ? `\n\n${l}` : ''; };
+
 // ---------------------------------------------------------------- 1. alerta de lead interessado (vindo do n8n)
 export function mensagemAlerta(p, vend) {
   return `🚨 *NOVO LEAD VINDO DE: CLIQUES EMAIL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n`
-    + `O lead pediu atendimento sobre os *Pacotes de Hospedagem Conexão Farma - Abradilan 2027*.\n\n${dadosLead(p)}`;
+    + `O lead pediu atendimento sobre os *Pacotes de Hospedagem Conexão Farma - Abradilan 2027*.\n\n${dadosLead(p)}${comLinks(p)}`;
 }
 export const mensagemAlertaCopia = (p, vend) =>
-  `📋 *Cópia do alerta — Cliques Email ABRADILAN*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${dadosLead(p)}`;
+  `📋 *Cópia do alerta — Cliques Email ABRADILAN*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${dadosLead(p)}${comLinks(p)}`;
 
 /** Acha o contato do remarketing pelo telefone que o Botconversa mandou */
 function contatoPorTelefone(tel) {
@@ -149,12 +178,12 @@ export function mensagemVendedora(p, vend) {
     + `${dadosLead(p)}\n\n`
     + (p.alerta_em ? `🙋 Ele já pediu atendimento em ${fmt(p.alerta_em)}.\n` : '')
     + `⏰ Recebeu uma mensagem automática via WhatsApp${p.enviado_em ? ` em ${fmt(p.enviado_em)}` : ''}. *Entre em contato para não esfriar o lead!*\n`
-    + `O negócio já está no CRM.`;
+    + `O negócio já está no CRM.${comLinks(p)}`;
 }
 export function mensagemCopia(p, vend) {
   return `📋 *Cópia — acompanhamento Remarketing ABRADILAN*\n\nLead direcionado para *${vend.nome}* (rodízio).\n\n${dadosLead(p)}\n\n`
     + (p.alerta_em ? `🙋 Ele já pediu atendimento em ${fmt(p.alerta_em)}.\n` : '')
-    + `⏰ Recebeu uma mensagem automática via WhatsApp${p.enviado_em ? ` em ${fmt(p.enviado_em)}` : ''}.`;
+    + `⏰ Recebeu uma mensagem automática via WhatsApp${p.enviado_em ? ` em ${fmt(p.enviado_em)}` : ''}.${comLinks(p)}`;
 }
 
 /** Leads que devem receber o aviso agora (antes da hora do dia, nenhum) */
@@ -295,13 +324,13 @@ function dadosFormulario(f) {
   ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
 }
 
-export function mensagemFormulario(f, vend) {
+export function mensagemFormulario(f, vend, p = {}) {
   return `🚨 *NOVO LEAD — FORMULÁRIO PORTAL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n`
     + `Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}\n\n`
-    + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝`;
+    + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 }
-export const mensagemFormularioCopia = (f, vend) =>
-  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}`;
+export const mensagemFormularioCopia = (f, vend, p = {}) =>
+  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 
 export async function alertaFormulario(f = {}, origem = 'n8n') {
   if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
@@ -313,12 +342,12 @@ export async function alertaFormulario(f = {}, origem = 'n8n') {
   const c = contatoPorTelefone(f.telefone);
   const p = c ? { ...c } : { lead_id: null, nome: f.nome, sobrenome: f.sobrenome, telefone: toWhatsapp(f.telefone) || String(f.telefone || '').replace(/\D/g, '') };
   const acao = 'Alerta de formulário do portal';
-  const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v), acao, origem);
+  const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v, p), acao, origem);
   if (!vend) {
     registrar({ nivel: 'erro', servico: 'botconversa', acao, p, mensagem: 'Nenhuma vendedora recebeu o alerta do formulário', origem });
     return { ok: false, erro: 'nenhuma vendedora recebeu o alerta' };
   }
-  const copias = await enviarCopias(p, mensagemFormularioCopia(f, vend), acao, vend, origem);
+  const copias = await enviarCopias(p, mensagemFormularioCopia(f, vend, p), acao, vend, origem);
   registrar({ nivel: 'ok', servico: 'botconversa', acao, p,
     mensagem: `${f.origem || 'Portal'} → ${vend.nome} (${c ? 'dona do lead' : 'pela fila'})${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
   return { ok: true, vendedora: vend.nome, leadDoRemarketing: !!c, copias };

@@ -26,6 +26,8 @@ export const config = {
     webhookUrl: env.BOTCONVERSA_WEBHOOK_URL || '',
   },
   crmWebhookUrl: env.CRM_WEBHOOK_URL || '',
+  // link do lead na Caixa de Entrada do CRM: {deal} = id do negócio, {contact} = id do contato (devolvidos pelo webhook)
+  crmNegocioUrl: env.CRM_NEGOCIO_URL ?? 'https://crm.maiscorporativo.tur.br/inbox?lead={contact}',
   // aviso do dia seguinte para a equipe comercial (src/equipe.js)
   acompanhamento: {
     ativo: !/^(0|false|nao|não)$/i.test(env.ACOMPANHAMENTO_ATIVO ?? '1'),

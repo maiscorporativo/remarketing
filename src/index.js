@@ -13,12 +13,12 @@
 import { config, checkConfig } from './config.js';
 import { db, getState, setState } from './db.js';
 import * as mautic from './mautic.js';
-import { sendBotconversa, sendCrm, listBotconversa, payload } from './senders.js';
+import { sendBotconversa, sendCrm, listBotconversa, payload, enviarTextoEquipe } from './senders.js';
 import { toWhatsapp, phoneKey } from './phone.js';
 import { startPainel } from './painel.js';
 import { aplicarFiltro, salvarFiltro } from './filtro.js';
 import { registrar, NOME_SERVICO } from './eventos.js';
-import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead, alertaFormulario, redistribuir as redistribuirLeads } from './equipe.js';
+import { enviarAcompanhamentos, pendentesAcompanhamento, mensagemVendedora, mensagemCopia, donaDoLead, alertaLead, salvarDealId, alertaFormulario, redistribuir as redistribuirLeads } from './equipe.js';
 
 const args = new Set(process.argv.slice(2));
 // --dry-run (npm run previa) = nunca envia, nem pelo painel
@@ -161,7 +161,7 @@ async function disparar({ max = config.maxPorCiclo, real = false, soFalhas = fal
       catch (e) { falhou(e); }
     }
     if (!crmOk) {
-      try { const r = await sendCrm(p); crmOk = 1; ev('ok', 'crm', 'Negócio no funil do CRM', p, r.resumo); }
+      try { const r = await sendCrm(p); crmOk = 1; salvarDealId(p.lead_id, r.deal_id, r.contact_id); ev('ok', 'crm', 'Negócio no funil do CRM', p, r.resumo); }
       catch (e) { falhou(e); }
     }
     const ok = bcOk && crmOk;
@@ -332,6 +332,25 @@ async function main() {
     const ex = l[0] || { nome: 'Maria', sobrenome: 'Silva', empresa: 'Farmácia Exemplo', telefone: '5511999999999', email: 'maria@exemplo.com', email_origem: '[ABRADILAN] Exemplo', enviado_em: now() };
     const v = a.vendedoras.find((x) => x.nome === ex.vendedora) || a.vendedoras[getState('rodizioPos', 0) % a.vendedoras.length];
     console.log('\n--- para a vendedora ---\n' + mensagemVendedora(ex, v) + '\n\n--- cópia ---\n' + mensagemCopia(ex, v));
+    return;
+  }
+  // teste dos links: você é o lead E a vendedora. Cria/atualiza o negócio de teste no CRM e manda o aviso para o mesmo número.
+  //   node --env-file=.env src/index.js --teste-equipe 5514999999999 [--nome "Fulano"]
+  const iEq = process.argv.indexOf('--teste-equipe');
+  if (iEq > 0) {
+    const tel = toWhatsapp(process.argv[iEq + 1]);
+    if (!tel) throw new Error('Informe um celular válido depois de --teste-equipe');
+    const iNome = process.argv.indexOf('--nome');
+    const [nome, ...resto] = ((iNome > 0 && process.argv[iNome + 1]) || 'Teste Remarketing').trim().split(/\s+/);
+    const p = { lead_id: 0, nome, sobrenome: resto.join(' '), email: '', empresa: 'TESTE - pode excluir', telefone: tel,
+      email_origem: '[ABRADILAN] TESTE do link do CRM', ultimo_clique: sqlDate(new Date()), enviado_em: now() };
+    const r = await sendCrm(p);
+    p.crm_deal_id = r.deal_id || null; p.crm_contact_id = r.contact_id || null;
+    log('CRM:', r.resumo, '| resposta:', JSON.stringify({ deal_id: r.deal_id, contact_id: r.contact_id, action: r.action }));
+    const vend = { nome: nome || 'Teste', phone: tel };
+    await enviarTextoEquipe(tel, mensagemVendedora(p, vend));
+    log('Aviso de teste enviado para', tel, '\n' + mensagemVendedora(p, vend));
+    registrar({ nivel: 'ok', servico: 'botconversa', acao: 'Teste do link do CRM', p, mensagem: `Aviso de teste enviado para ${tel}`, origem: 'teste' });
     return;
   }
   if (args.has('--botconversa-check')) { const r = await listBotconversa(); console.log(JSON.stringify(r, null, 2)); return; }
