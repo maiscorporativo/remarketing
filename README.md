@@ -46,7 +46,7 @@ vai para a dona dele:
    chama o n8n, que chama `POST /api/alerta-lead` com o cabeçalho `X-Cron-Token`. O sistema envia o alerta para a
    dona do lead. O fluxo do n8n está em `deploy/n8n-alerta-lead-fila-unica.json`, que fica fora do git porque
    contém o token. Se o mesmo telefone pedir atendimento de novo em menos de 10 minutos, o pedido é ignorado.
-   Lead que não veio do remarketing também usa a mesma fila.
+   Lead que não veio do remarketing também usa a mesma fila, e a dona dele fica guardada pelo telefone.
 2. **Aviso do dia seguinte.** Todo dia, a partir das 9h (horário de Brasília), sai um aviso sobre cada lead que
    recebeu o WhatsApp antes de hoje, para a dona dele.
    - Quem se inscreveu no formulário não recebe aviso.
@@ -65,7 +65,11 @@ Também vale para os dois:
    "Não encontrou o hotel" ou `/orcamento`) aciona o fluxo do n8n "Portal Abradilan: Lead". O fluxo manda o WhatsApp
    e o e-mail de agradecimento para o lead e chama `POST /api/lead-formulario` com o cabeçalho `X-Cron-Token`.
    O sistema avisa a vendedora da vez, com os dados do formulário. Se o telefone já é de um contato do remarketing,
-   o aviso vai para a dona dele. Envio repetido em menos de 10 minutos é ignorado. O fluxo está em
+   o aviso vai para a dona dele. Envio repetido em menos de 10 minutos é ignorado.
+   Quem não veio do remarketing ganha uma dona na primeira vez, guardada pelo telefone (tabela `donas_telefone`).
+   Se a mesma pessoa enviar o formulário de novo depois, o alerta vai para a mesma vendedora, com a linha
+   "🔁 Este lead enviou o formulário de novo". Na primeira subida, a tabela é montada a partir dos alertas já
+   registrados, e vale a primeira vendedora que recebeu cada telefone. O fluxo está em
    `deploy/n8n-portal-abradilan-formularios.json`, fora do git porque contém o token e a chave do Botconversa.
 
 **Carga inicial (uma vez só):** os leads que já tinham recebido o WhatsApp antes deste recurso vão num único

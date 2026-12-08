@@ -36,6 +36,28 @@ try {
   for (const e of evs) { const m = /· id ([\w-]+)\s*$/.exec(e.mensagem); if (m) salvarDealId(e.lead_id, m[1]); }
 } catch { /* tabela de eventos ainda não existe */ }
 
+// Dona dos leads de FORA do remarketing (formulários do portal, botão de atendimento), guardada pelo telefone:
+// a mesma pessoa enviando de novo cai sempre com a mesma vendedora. formulario_em = último formulário recebido.
+db.exec(`CREATE TABLE IF NOT EXISTS donas_telefone (tel TEXT PRIMARY KEY, vendedora TEXT NOT NULL, em TEXT NOT NULL, formulario_em TEXT)`);
+const donaPorTelefone = db.prepare('SELECT * FROM donas_telefone WHERE tel = ?');
+const gravarDonaTelefone = db.prepare(`INSERT INTO donas_telefone (tel, vendedora, em) VALUES (?, ?, ?)
+  ON CONFLICT(tel) DO UPDATE SET vendedora = excluded.vendedora`);
+const gravarFormulario = db.prepare('UPDATE donas_telefone SET formulario_em = ? WHERE tel = ?');
+try { // alertas que já saíram antes desta tabela existir: vale a PRIMEIRA vendedora que recebeu
+  if (!db.prepare('SELECT 1 FROM donas_telefone LIMIT 1').get()) {
+    const evs = db.prepare(`SELECT em, acao, telefone, mensagem FROM eventos WHERE nivel = 'ok' AND servico = 'botconversa'
+      AND acao IN ('Alerta de formulário do portal', 'Alerta de lead interessado') ORDER BY em`).all();
+    const ins = db.prepare('INSERT OR IGNORE INTO donas_telefone (tel, vendedora, em) VALUES (?, ?, ?)');
+    for (const e of evs) {
+      const k = phoneKey(e.telefone);
+      const m = /(?:→|Enviado para) (\S+) \(/.exec(e.mensagem || '');
+      if (!k || !m) continue;
+      ins.run(k, m[1], e.em);
+      if (e.acao === 'Alerta de formulário do portal') gravarFormulario.run(e.em, k);
+    }
+  }
+} catch { /* tabela de eventos ainda não existe */ }
+
 const MAX_TENTATIVAS = 3;
 const BRT = -3 * 36e5; // Brasília, sem horário de verão
 const now = () => new Date().toISOString();
@@ -155,9 +177,12 @@ export async function alertaLead({ nome = '', sobrenome = '', telefone = '' } = 
   ultimosAlertas.set(chave, Date.now());
   for (const [k, t] of ultimosAlertas) if (Date.now() - t > JANELA_REPETIDO) ultimosAlertas.delete(k);
   const c = contatoPorTelefone(telefone);
-  // lead que não veio do remarketing (ex.: outro número no fluxo): usa a mesma fila, sem gravar dona
+  // lead que não veio do remarketing (ex.: outro número no fluxo): a dona fica guardada pelo telefone
   const p = c ? { ...c } : { lead_id: null, nome, sobrenome, telefone: toWhatsapp(telefone) || String(telefone).replace(/\D/g, '') };
   if (!p.nome && nome) { p.nome = nome; p.sobrenome = sobrenome; }
+  const k = phoneKey(telefone);
+  const reg = !c && k ? donaPorTelefone.get(k) : null;
+  if (reg) p.vendedora = reg.vendedora;
   const acao = 'Alerta de lead interessado';
   const vend = await enviarParaDona(p, (v) => mensagemAlerta(p, v), acao, origem);
   if (!vend) {
@@ -165,9 +190,10 @@ export async function alertaLead({ nome = '', sobrenome = '', telefone = '' } = 
     return { ok: false, erro: 'nenhuma vendedora recebeu o alerta' };
   }
   if (c) db.prepare('UPDATE contatos SET alerta_em = ? WHERE lead_id = ?').run(now(), c.lead_id);
+  if (k) gravarDonaTelefone.run(k, vend.nome, now());
   const copias = await enviarCopias(p, mensagemAlertaCopia(p, vend), acao, vend, origem);
   registrar({ nivel: 'ok', servico: 'botconversa', acao, p,
-    mensagem: `Enviado para ${vend.nome} (${c ? 'dona do lead' : 'lead fora do remarketing, pela fila'})${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
+    mensagem: `Enviado para ${vend.nome} (${c || reg ? 'dona do lead' : 'lead fora do remarketing, pela fila'})${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
   return { ok: true, vendedora: vend.nome, leadDoRemarketing: !!c, copias };
 }
 
@@ -324,13 +350,16 @@ function dadosFormulario(f) {
   ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
 }
 
-export function mensagemFormulario(f, vend, p = {}) {
-  return `🚨 *NOVO LEAD — FORMULÁRIO PORTAL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n`
+// a mesma pessoa enviou formulário antes: avisa (e o lead continua com a mesma vendedora)
+const deNovo = (anterior) => (anterior ? `🔁 Este lead *enviou o formulário de novo* (o anterior foi em ${fmt(anterior)}).\n\n` : '');
+
+export function mensagemFormulario(f, vend, p = {}, anterior = null) {
+  return `🚨 *NOVO LEAD — FORMULÁRIO PORTAL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n${deNovo(anterior)}`
     + `Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}\n\n`
     + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 }
-export const mensagemFormularioCopia = (f, vend, p = {}) =>
-  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\nOrigem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
+export const mensagemFormularioCopia = (f, vend, p = {}, anterior = null) =>
+  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${deNovo(anterior)}Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 
 export async function alertaFormulario(f = {}, origem = 'n8n') {
   if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
@@ -341,14 +370,19 @@ export async function alertaFormulario(f = {}, origem = 'n8n') {
   ultimosAlertas.set(chave, Date.now());
   const c = contatoPorTelefone(f.telefone);
   const p = c ? { ...c } : { lead_id: null, nome: f.nome, sobrenome: f.sobrenome, telefone: toWhatsapp(f.telefone) || String(f.telefone || '').replace(/\D/g, '') };
+  const k = phoneKey(f.telefone);
+  const reg = k ? donaPorTelefone.get(k) : null;
+  if (reg && !c) p.vendedora = reg.vendedora; // fora do remarketing: a mesma dona da vez anterior
+  const anterior = reg?.formulario_em || null;
   const acao = 'Alerta de formulário do portal';
-  const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v, p), acao, origem);
+  const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v, p, anterior), acao, origem);
   if (!vend) {
     registrar({ nivel: 'erro', servico: 'botconversa', acao, p, mensagem: 'Nenhuma vendedora recebeu o alerta do formulário', origem });
     return { ok: false, erro: 'nenhuma vendedora recebeu o alerta' };
   }
-  const copias = await enviarCopias(p, mensagemFormularioCopia(f, vend, p), acao, vend, origem);
+  if (k) { gravarDonaTelefone.run(k, vend.nome, now()); gravarFormulario.run(now(), k); }
+  const copias = await enviarCopias(p, mensagemFormularioCopia(f, vend, p, anterior), acao, vend, origem);
   registrar({ nivel: 'ok', servico: 'botconversa', acao, p,
-    mensagem: `${f.origem || 'Portal'} → ${vend.nome} (${c ? 'dona do lead' : 'pela fila'})${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
+    mensagem: `${f.origem || 'Portal'} → ${vend.nome} (${c || reg ? 'dona do lead' : 'pela fila'})${anterior ? ' · enviou o formulário de novo' : ''}${copias.length ? ` · cópia para ${copias.join(' e ')}` : ''}`, origem });
   return { ok: true, vendedora: vend.nome, leadDoRemarketing: !!c, copias };
 }
