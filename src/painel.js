@@ -162,7 +162,7 @@ export function startPainel(ctrl) {
     const m = /(?:^|;\s*)diretoria=(\d+)\.([\w-]+)/.exec(req.headers.cookie || '');
     return (!!dirPass && !!m && Number(m[1]) > Date.now() && same(m[2], dirSign(m[1]))) || logado(req);
   };
-  const dirLogin = { titulo: 'Painel da Diretoria', sub: 'Leads ABRADILAN Conexão Farma 2027 · distribuição comercial', action: '/diretoria/login' };
+  const dirLogin = { titulo: 'PAINEL ACOMPANHAMENTO LEADS ABRADILAN', sub: 'Conexão Farma 2027 · Hospedagem · distribuição comercial', action: '/diretoria/login' };
 
   http.createServer(async (req, res) => {
     // nada deste painel pode ficar em cache na CDN da hospedagem: a resposta depende de quem está logado
