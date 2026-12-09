@@ -13,6 +13,7 @@ import { db, getState, setState } from './db.js';
 import { enviarTextoEquipe } from './senders.js';
 import { registrar } from './eventos.js';
 import { toWhatsapp, phoneKey } from './phone.js';
+import { registrarFormulario } from './diretoria.js';
 
 for (const sql of [
   'ALTER TABLE contatos ADD COLUMN vendedora TEXT',
@@ -376,6 +377,7 @@ export async function alertaFormulario(f = {}, origem = 'n8n') {
   const anterior = reg?.formulario_em || null;
   const acao = 'Alerta de formulário do portal';
   const vend = await enviarParaDona(p, (v) => mensagemFormulario(f, v, p, anterior), acao, origem);
+  registrarFormulario(f, { vendedora: vend?.nome || null, leadId: c?.lead_id, repetido: !!anterior }); // painel da diretoria
   if (!vend) {
     registrar({ nivel: 'erro', servico: 'botconversa', acao, p, mensagem: 'Nenhuma vendedora recebeu o alerta do formulário', origem });
     return { ok: false, erro: 'nenhuma vendedora recebeu o alerta' };

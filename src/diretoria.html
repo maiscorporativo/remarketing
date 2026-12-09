@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel da Diretoria</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f4f5f7;--surface:#ffffff;--surface-2:#f6f7f9;--border:rgba(11,11,11,.10);
+  --text:#191919;--text-2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--hover:rgba(11,11,11,.04);
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--neutral:#b4b4b4;
+  --good:#006c10;--bad:#dc3c3d;--accent:#257de0;
+  --f1:#1757ac;--f2:#2370cd;--f3:#519ced;--f4:#84b9f3;
+  --h0:#f0f2f5;--h1:#cce3fd;--h2:#9dc8f7;--h3:#6aabf1;--h4:#338ced;--h5:#2370cd;--h6:#0f4a96;
+  --hero-a:#0e3d7e;--hero-b:#1b64be;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --page:#0b0b0b;--surface:#191919;--surface-2:#202020;--border:rgba(255,255,255,.10);
+  --text:#efefef;--text-2:#9c9c9c;--grid:#303030;--axis:#474747;--hover:rgba(255,255,255,.05);
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--neutral:#5c5c5c;
+  --good:#53c556;--bad:#eb6263;--accent:#338ced;
+  --f1:#338ced;--f2:#519ced;--f3:#6aabf1;--f4:#9dc8f7;
+  --h0:#222222;--h1:#0e3d7e;--h2:#1757ac;--h3:#2370cd;--h4:#338ced;--h5:#6aabf1;--h6:#b6d5f8;
+  --hero-a:#0e2a55;--hero-b:#1757ac;--shadow:none;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0b0b0b;--surface:#191919;--surface-2:#202020;--border:rgba(255,255,255,.10);
+  --text:#efefef;--text-2:#9c9c9c;--grid:#303030;--axis:#474747;--hover:rgba(255,255,255,.05);
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--neutral:#5c5c5c;
+  --good:#53c556;--bad:#eb6263;--accent:#338ced;
+  --f1:#338ced;--f2:#519ced;--f3:#6aabf1;--f4:#9dc8f7;
+  --h0:#222222;--h1:#0e3d7e;--h2:#1757ac;--h3:#2370cd;--h4:#338ced;--h5:#6aabf1;--h6:#b6d5f8;
+  --hero-a:#0e2a55;--hero-b:#1757ac;--shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 24px}
+/* topo */
+header.top{background:linear-gradient(120deg,var(--hero-a),var(--hero-b));color:#fff}
+header.top .wrap{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.brand{display:flex;flex-direction:column;line-height:1.2;margin-right:auto}
+.brand small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.brand b{font-size:18px;font-weight:650}
+.live{display:flex;align-items:center;gap:8px;font-size:12.5px;opacity:.9}
+.live i{width:8px;height:8px;border-radius:50%;background:#53c556;box-shadow:0 0 0 0 rgba(83,197,86,.6);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(83,197,86,.55)}70%{box-shadow:0 0 0 8px rgba(83,197,86,0)}100%{box-shadow:0 0 0 0 rgba(83,197,86,0)}}
+@media (prefers-reduced-motion:reduce){.live i{animation:none}}
+.topbtn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none;font-size:13px}
+.topbtn:hover{background:rgba(255,255,255,.2)}
+/* abas */
+nav.tabs{display:flex;gap:4px;margin-top:-1px}
+nav.tabs button{background:none;border:0;color:rgba(255,255,255,.75);padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;font-weight:600}
+nav.tabs button[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
+nav.tabs button:hover{color:#fff}
+/* filtros */
+.filters{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--border)}
+.filters .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-top:10px;padding-bottom:10px}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:6px;cursor:pointer;color:var(--text-2);font-weight:550;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:5px 12px 5px 9px;cursor:pointer;font-size:13px;font-weight:550}
+.chip[aria-pressed="false"]{opacity:.45}
+.chip[aria-pressed="false"] .sw{background:transparent!important;outline:2px solid var(--neutral);outline-offset:-2px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.flabel{font-size:12px;color:var(--text-2);margin-right:2px}
+.fgroup{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+select,input[type=date],input[type=search]{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:13px}
+input[type=date]{padding:5px 7px}
+.range{display:none;gap:6px;align-items:center}
+.range.on{display:flex}
+/* layout */
+main{padding:22px 0 60px}
+.grid{display:grid;gap:16px}
+.grid>*{min-width:0}
+.g-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,2fr)}
+.g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-32{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media (max-width:1000px){.g-hero,.g-2,.g-32,.g-3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);min-width:0}
+.card h2{font-size:15px;margin:0;font-weight:650}
+.card .sub{font-size:12.5px;color:var(--text-2);margin:2px 0 0}
+.chead{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.chead > div{margin-right:auto}
+.tbtn{border:1px solid var(--border);background:var(--surface);border-radius:7px;padding:3px 9px;font-size:12px;color:var(--text-2);cursor:pointer;white-space:nowrap}
+.tbtn[aria-pressed="true"]{color:var(--text);background:var(--surface-2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--text-2);margin:-4px 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.section-title{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-2);margin:28px 0 10px;font-weight:650}
+/* hero + tiles */
+.hero{display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.hero .lbl{font-size:13px;color:var(--text-2);font-weight:550}
+.hero .big{font-size:60px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.delta{font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.delta.up{color:var(--good)}.delta.down{color:var(--bad)}.delta.flat{color:var(--text-2)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile .val{font-size:24px}}
+.tile{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface);min-width:0}
+.tile .lbl{font-size:12.5px;color:var(--text-2);display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .val{font-size:28px;font-weight:680;margin-top:4px;line-height:1.1}
+.tile .foot{font-size:12px;color:var(--text-2);margin-top:3px;overflow-wrap:anywhere}
+/* segmentada */
+.segbar{display:flex;gap:2px;height:28px;margin:6px 0 10px}
+.segbar div{border-radius:4px;color:#fff;font-size:12px;font-weight:650;display:flex;align-items:center;padding-left:8px;white-space:nowrap;overflow:visible;min-width:0}
+.segbar div.dark{color:#0b0b0b}
+/* svg */
+svg{display:block;overflow:visible}
+svg text{fill:var(--text-2);font-size:11.5px;font-variant-numeric:tabular-nums}
+svg .val{fill:var(--text);font-weight:600}
+svg .glab{fill:var(--text);font-size:12.5px;font-variant-numeric:normal}
+.hit{fill:transparent;cursor:default}
+.hit:hover + g rect,.colgrp:hover rect.m{opacity:.85}
+/* tooltip */
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.14);min-width:150px;opacity:0;transition:opacity .08s}
+#tip b{display:block;margin-bottom:4px;font-size:12.5px}
+#tip .r{display:flex;align-items:center;gap:7px;justify-content:space-between}
+#tip .r span{display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+/* tabelas */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:12px;color:var(--text-2);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--hover)}
+.tablewrap{overflow-x:auto}
+/* vendedoras */
+.sellers{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.seller{cursor:pointer;transition:transform .12s,box-shadow .12s}
+.seller:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(16,24,40,.10)}
+.seller .who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--hero-b),var(--hero-a));flex:none}
+.av.gray{background:var(--neutral)}
+.seller .name{font-weight:650;font-size:15px}
+.seller .meta{font-size:12px;color:var(--text-2)}
+.seller .num{font-size:34px;font-weight:700;line-height:1}
+.thin{display:flex;gap:2px;height:8px;margin:10px 0 12px}
+.thin div{border-radius:99px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:12.5px}
+.kv span{color:var(--text-2)}
+.kv b{font-weight:600;text-align:right}
+.soon{border:1px dashed var(--border);border-radius:12px;padding:12px 14px;color:var(--text-2);font-size:12.5px;margin-top:16px}
+/* leads */
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:2px 9px 2px 7px;font-size:12px;white-space:nowrap;background:var(--surface)}
+.flag{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:600;margin:2px 4px 0 0;background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+.flag.hot{color:var(--text)}
+.flag.hot::before{content:"🔥 "}
+.flag.win{color:var(--good)}
+.flag.win::before{content:"✓ "}
+.muted{color:var(--text-2);font-size:12.5px}
+.act a{display:inline-block;text-decoration:none;border:1px solid var(--border);border-radius:7px;padding:3px 8px;font-size:12px;margin:0 4px 4px 0;color:var(--text);background:var(--surface)}
+.act a:hover{background:var(--surface-2)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input[type=search]{min-width:260px;flex:1;max-width:420px}
+.more{display:block;margin:14px auto 0;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:8px 16px;cursor:pointer}
+tr.click{cursor:pointer}
+/* gaveta */
+#drawer{position:fixed;inset:0;z-index:60;display:none}
+#drawer.on{display:block}
+#drawer .bg{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+#drawer .pane{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:var(--surface);border-left:1px solid var(--border);padding:22px;overflow:auto}
+#drawer h3{margin:0 0 4px;font-size:19px}
+#drawer dl{display:grid;grid-template-columns:130px 1fr;gap:7px 12px;font-size:13px;margin:16px 0}
+#drawer dt{color:var(--text-2)}
+#drawer dd{margin:0;word-break:break-word}
+.x{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:var(--text-2);line-height:1}
+/* feed */
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border)}
+.feed li:last-child{border-bottom:0}
+.feed .dot{width:10px;height:10px;border-radius:3px;margin-top:5px;flex:none}
+.feed .t{font-size:12px;color:var(--text-2);white-space:nowrap;margin-left:auto}
+.empty{color:var(--text-2);font-size:13px;padding:24px 0;text-align:center}
+.stale{opacity:.55;transition:opacity .2s}
+.hidden{display:none!important}
+.insight{display:flex;gap:10px;align-items:flex-start;background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+.insight b{font-weight:650}
+@media (max-width:640px){.wrap{padding:0 16px}.hero .big{font-size:48px}.toolbar input[type=search]{min-width:0}}
+@media print{.filters,nav.tabs,.topbtn,.tbtn{display:none}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><small>ABRADILAN Conexão Farma 2027 · Hospedagem</small><b>Painel da Diretoria</b></div>
+    <div class="live" id="live"><i></i><span>Carregando…</span></div>
+    <button class="topbtn" id="theme" title="Alternar tema claro/escuro">◐ Tema</button>
+    <a class="topbtn" href="/diretoria/sair">Sair</a>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist">
+    <button role="tab" data-tab="geral" aria-selected="true">Visão geral</button>
+    <button role="tab" data-tab="vendedoras" aria-selected="false">Vendedoras</button>
+    <button role="tab" data-tab="leads" aria-selected="false">Leads</button>
+  </nav></div>
+</header>
+
+<div class="filters"><div class="wrap">
+  <div class="fgroup"><span class="flabel">Período</span>
+    <div class="seg" id="periodo">
+      <button data-p="hoje" aria-pressed="false">Hoje</button>
+      <button data-p="7" aria-pressed="true">7 dias</button>
+      <button data-p="30" aria-pressed="false">30 dias</button>
+      <button data-p="tudo" aria-pressed="false">Tudo</button>
+      <button data-p="custom" aria-pressed="false">Escolher…</button>
+    </div>
+    <span class="range" id="range"><input type="date" id="de" aria-label="De"> até <input type="date" id="ate" aria-label="Até"></span>
+  </div>
+  <div class="fgroup" id="canais"><span class="flabel">Origem</span></div>
+  <div class="fgroup"><span class="flabel">Vendedora</span><select id="vend"><option value="">Todas</option></select></div>
+</div></div>
+
+<main><div class="wrap">
+
+<!-- ===================== VISÃO GERAL ===================== -->
+<section data-view="geral">
+  <div class="grid g-hero">
+    <div class="card hero">
+      <div>
+        <div class="lbl" id="heroLbl">Leads nos últimos 7 dias</div>
+        <div class="big" id="heroNum">–</div>
+        <div id="heroDelta" class="delta flat" style="margin-top:8px"></div>
+      </div>
+      <div>
+        <div class="lbl" style="margin-bottom:2px">De onde vieram</div>
+        <div class="segbar" id="share" role="img"></div>
+        <div class="legend" id="shareLeg" style="margin:0"></div>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="grid g-32" style="margin-top:16px">
+    <div class="card" data-chart="dia">
+      <div class="chead"><div><h2>Leads por dia</h2><p class="sub">Quantos leads chegaram em cada dia, por origem</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div class="legend" data-leg></div><div data-body></div>
+    </div>
+    <div class="card" data-chart="vendas">
+      <div class="chead"><div><h2>Distribuição por vendedora</h2><p class="sub">Leads recebidos no rodízio, por origem</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div class="legend" data-leg></div><div data-body></div>
+      <div class="insight" id="equilibrio"></div>
+    </div>
+  </div>
+
+  <div class="grid g-3" style="margin-top:16px">
+    <div class="card" data-chart="funil">
+      <div class="chead"><div><h2>Funil do remarketing</h2><p class="sub">Do clique no e-mail até a inscrição</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div data-body></div>
+    </div>
+    <div class="card" data-chart="hoteis">
+      <div class="chead"><div><h2>Hotéis mais procurados</h2><p class="sub">Formulários de pacote no portal</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div data-body></div>
+    </div>
+    <div class="card" data-chart="calor">
+      <div class="chead"><div><h2>Quando os leads chegam</h2><p class="sub">Dia da semana × horário (Brasília)</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div data-body></div>
+    </div>
+  </div>
+
+  <div class="grid g-2" style="margin-top:16px">
+    <div class="card">
+      <div class="chead"><div><h2>Últimos leads</h2><p class="sub">Os mais recentes, com a vendedora responsável</p></div><button class="tbtn" data-goto="leads">Ver todos →</button></div>
+      <ul class="feed" id="feed"></ul>
+    </div>
+    <div class="card" data-chart="emails">
+      <div class="chead"><div><h2>E-mails que mais geraram leads</h2><p class="sub">Remarketing: e-mail clicado antes do WhatsApp</p></div><button class="tbtn" aria-pressed="false">Tabela</button></div>
+      <div data-body></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== VENDEDORAS ===================== -->
+<section data-view="vendedoras" class="hidden">
+  <div class="sellers" id="sellers"></div>
+  <div class="section-title">Comparativo</div>
+  <div class="card"><div class="tablewrap"><table id="ranking"></table></div>
+    <div class="soon">⏳ <b>Em breve:</b> etapa do lead no kanban do CRM, se a vendedora já enviou mensagem e o tempo até o primeiro contato. Depende de o CRM enviar essas informações (webhook ou API).</div>
+  </div>
+</section>
+
+<!-- ===================== LEADS ===================== -->
+<section data-view="leads" class="hidden">
+  <div class="card">
+    <div class="toolbar">
+      <input type="search" id="busca" placeholder="Buscar por nome, empresa, e-mail, telefone ou hotel…">
+      <select id="sit"><option value="">Todas as situações</option><option value="hot">🔥 Pediram atendimento</option><option value="win">✓ Converteram</option><option value="rep">Enviaram mais de uma vez</option><option value="sem">Sem vendedora</option></select>
+      <span class="muted" id="contagem" style="margin-left:auto"></span>
+      <button class="tbtn" id="csv">⬇ Exportar planilha</button>
+    </div>
+    <div class="tablewrap"><table id="tabela"></table></div>
+    <button class="more hidden" id="mais">Mostrar mais</button>
+  </div>
+</section>
+
+</div></main>
+
+<div id="tip" role="tooltip"></div>
+<div id="drawer" aria-hidden="true"><div class="bg"></div><div class="pane" role="dialog" aria-modal="true" aria-labelledby="dTitle"><button class="x" aria-label="Fechar">×</button><div id="dBody"></div></div></div>
+
+<script>
+'use strict';
+const TZ = 'America/Sao_Paulo';
+const CANAIS = [
+  { key: 'remarketing', label: 'Remarketing', sub: 'e-mail → WhatsApp', color: 'var(--s1)' },
+  { key: 'portal', label: 'Portal', sub: 'abradilan.mais.tur.br', color: 'var(--s2)' },
+  { key: 'orcamento', label: 'Orçamento', sub: 'abradilan.mais.tur.br/orcamento', color: 'var(--s3)' },
+];
+const CANAL = Object.fromEntries(CANAIS.map((c) => [c.key, c]));
+const SEM = '__sem';
+const st = { dados: null, periodo: '7', de: '', ate: '', canais: new Set(CANAIS.map((c) => c.key)), vend: '', tab: 'geral', busca: '', sit: '', limite: 50, tabelas: new Set() };
+{ const h = location.hash.slice(1); if (['geral', 'vendedoras', 'leads'].includes(h)) st.tab = h; }
+
+// ------------------------------------------------------------ utilidades
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = new Intl.NumberFormat('pt-BR');
+const fmtN = (n) => nf.format(n);
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const dia = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: TZ });
+const hora = (iso) => Number(new Date(iso).toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false })) % 24;
+const dow = (iso) => new Date(dia(iso) + 'T12:00:00Z').getUTCDay();
+const hoje = () => dia(new Date().toISOString());
+const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const difDias = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+const dm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const dataHora = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '';
+function atras(iso) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - new Date(iso)) / 6e4);
+  if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60); if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24); return d === 1 ? 'ontem' : `há ${d} dias`;
+}
+const vendLabel = (v) => (v === SEM || !v ? 'Sem vendedora' : v);
+const iniciais = (n) => n === SEM ? '–' : n.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+const svgEl = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">${inner}</svg>`;
+
+// ------------------------------------------------------------ período e filtros
+function intervalo() {
+  const t = hoje();
+  if (st.periodo === 'hoje') return { de: t, ate: t, dias: 1, nome: 'hoje' };
+  if (st.periodo === '7') return { de: somaDias(t, -6), ate: t, dias: 7, nome: 'nos últimos 7 dias' };
+  if (st.periodo === '30') return { de: somaDias(t, -29), ate: t, dias: 30, nome: 'nos últimos 30 dias' };
+  if (st.periodo === 'custom' && st.de && st.ate) { const [a, b] = st.de <= st.ate ? [st.de, st.ate] : [st.ate, st.de]; return { de: a, ate: b, dias: difDias(a, b) + 1, nome: `de ${dm(a)} a ${dm(b)}` }; }
+  const todos = st.dados.leads.map((l) => l.em && dia(l.em)).filter(Boolean).sort();
+  const de = todos[0] || t;
+  return { de, ate: t, dias: difDias(de, t) + 1, nome: 'desde o início', tudo: true };
+}
+const noPeriodo = (iso, r) => { if (!iso) return false; const d = dia(iso); return d >= r.de && d <= r.ate; };
+function filtrar(r, { ignorarVend = false } = {}) {
+  return st.dados.leads.filter((l) => noPeriodo(l.em, r) && st.canais.has(l.canal)
+    && (ignorarVend || !st.vend || (st.vend === SEM ? !l.vendedora : l.vendedora === st.vend)));
+}
+function vendedoras(leads) {
+  const lista = [...st.dados.vendedoras];
+  for (const l of leads) if (l.vendedora && !lista.includes(l.vendedora)) lista.push(l.vendedora);
+  if (leads.some((l) => !l.vendedora)) lista.push(SEM);
+  return lista;
+}
+
+// ------------------------------------------------------------ tooltip
+const tip = $('#tip');
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.style.opacity = 0; };
+const tipRows = (title, rows, total) => `<b>${esc(title)}</b>${rows.map(([c, l, v]) => `<div class="r"><span><i class="sw" style="background:${c}"></i>${esc(l)}</span><strong>${fmtN(v)}</strong></div>`).join('')}${total !== undefined ? `<div class="r" style="margin-top:4px;border-top:1px solid var(--border);padding-top:4px"><span>Total</span><strong>${fmtN(total)}</strong></div>` : ''}`;
+document.addEventListener('mousemove', (e) => {
+  const t = e.target.closest('[data-tip]');
+  if (t) showTip(e, decodeURIComponent(t.dataset.tip)); else hideTip();
+});
+document.addEventListener('focusin', (e) => {
+  const t = e.target.closest('[data-tip]');
+  if (t) { const r = t.getBoundingClientRect(); showTip({ clientX: r.right, clientY: r.top }, decodeURIComponent(t.dataset.tip)); }
+});
+document.addEventListener('focusout', hideTip);
+const dt = (html) => `data-tip="${encodeURIComponent(html)}" tabindex="0"`;
+
+// ------------------------------------------------------------ escala
+// leads são contagens: o eixo usa só inteiros (passo 1, 2, 5, 10, 20, 50…)
+function passo(v) {
+  const bruto = Math.max(1, v / 4); const p = 10 ** Math.floor(Math.log10(bruto)); const n = bruto / p;
+  return Math.max(1, (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p);
+}
+const niceMax = (v) => { const s = passo(Math.max(v, 1)); return Math.ceil(Math.max(v, 1) / s) * s; };
+const ticks = (max) => { const s = passo(max); const out = []; for (let t = 0; t <= max; t += s) out.push(t); return out; };
+const roundTop = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+const roundRight = (x, y, w, h, r) => { r = Math.min(r, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; };
+
+// ------------------------------------------------------------ gráficos
+/** colunas empilhadas por dia */
+function colunas(el, buckets, series) {
+  const W = Math.max(el.clientWidth, 300), H = 230, L = 34, B = 26, T = 18;
+  const max = niceMax(Math.max(1, ...buckets.map((b) => series.reduce((s, x) => s + (b.v[x.key] || 0), 0))));
+  const pw = W - L - 6, ph = H - B - T, bw = pw / buckets.length, cw = Math.min(24, Math.max(3, bw * 0.62));
+  let g = ticks(max).map((t) => { const y = T + ph - (t / max) * ph; return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${fmtN(t)}</text>`; }).join('');
+  g += `<line x1="${L}" x2="${W}" y1="${T + ph}" y2="${T + ph}" stroke="var(--axis)"/>`;
+  const cada = Math.ceil(buckets.length / Math.max(2, Math.floor(pw / 46)));
+  let maxB = null;
+  buckets.forEach((b, i) => {
+    const x = L + i * bw + (bw - cw) / 2; let y = T + ph; const tot = series.reduce((s, x) => s + (b.v[x.key] || 0), 0);
+    if (!maxB || tot > maxB.tot) maxB = { tot, x, i };
+    const segs = series.filter((s) => b.v[s.key]);
+    let rects = '';
+    segs.forEach((s, j) => {
+      const h = (b.v[s.key] / max) * ph; const top = j === segs.length - 1;
+      const hh = Math.max(h - (top ? 0 : 2), 1); y -= h;
+      rects += top ? `<path class="m" d="${roundTop(x, y, cw, hh, 4)}" fill="${s.color}"/>` : `<rect class="m" x="${x}" y="${y + 2}" width="${cw}" height="${hh}" fill="${s.color}"/>`;
+    });
+    const tipH = tipRows(b.titulo, series.map((s) => [s.color, s.label, b.v[s.key] || 0]), tot);
+    g += `<g class="colgrp" ${dt(tipH)}><rect class="hit" x="${L + i * bw}" y="${T}" width="${bw}" height="${ph}"/>${rects}</g>`;
+    if (i % cada === 0 || i === buckets.length - 1) g += `<text x="${x + cw / 2}" y="${H - 8}" text-anchor="middle">${esc(b.label)}</text>`;
+  });
+  if (maxB && maxB.tot) g += `<text class="val" x="${maxB.x + cw / 2}" y="${T + ph - (maxB.tot / max) * ph - 6}" text-anchor="middle">${fmtN(maxB.tot)}</text>`;
+  el.innerHTML = svgEl(W, H, g, 'Leads por dia');
+}
+/** barras horizontais empilhadas (uma por vendedora) */
+function barras(el, linhas, series, { onClick } = {}) {
+  const W = Math.max(el.clientWidth, 280), rowH = 36, LW = Math.min(120, W * 0.3), H = linhas.length * rowH + 6;
+  const max = Math.max(1, ...linhas.map((l) => l.total));
+  const pw = W - LW - 40;
+  let g = '';
+  linhas.forEach((l, i) => {
+    const y = i * rowH + 6, bh = 18; let x = LW;
+    g += `<text class="glab" x="${LW - 10}" y="${y + bh / 2 + 4}" text-anchor="end">${esc(l.label)}</text>`;
+    const segs = series.filter((s) => l.v[s.key]);
+    let rects = '';
+    segs.forEach((s, j) => {
+      const w = (l.v[s.key] / max) * pw; const last = j === segs.length - 1;
+      const ww = Math.max(w - (last ? 0 : 2), 1);
+      rects += last ? `<path d="${roundRight(x, y, ww, bh, 4)}" fill="${s.color}"/>` : `<rect x="${x}" y="${y}" width="${ww}" height="${bh}" fill="${s.color}"/>`;
+      x += w;
+    });
+    if (!segs.length) rects = `<rect x="${LW}" y="${y + bh / 2 - .5}" width="${pw}" height="1" fill="var(--grid)"/>`;
+    g += `<g ${dt(tipRows(l.label, series.map((s) => [s.color, s.label, l.v[s.key] || 0]), l.total))} data-k="${esc(l.key)}" style="cursor:${onClick ? 'pointer' : 'default'}"><rect class="hit" x="0" y="${y - 8}" width="${W}" height="${rowH}"/>${rects}</g>`;
+    g += `<text class="val" x="${x + 8}" y="${y + bh / 2 + 4}">${fmtN(l.total)}</text>`;
+  });
+  el.innerHTML = svgEl(W, H, g, 'Distribuição por vendedora');
+  if (onClick) $$('g[data-k]', el).forEach((n) => n.addEventListener('click', () => onClick(n.dataset.k)));
+}
+/** barras simples ranqueadas */
+function ranking(el, linhas, cor, vazio) {
+  if (!linhas.length) { el.innerHTML = `<div class="empty">${vazio}</div>`; return; }
+  const W = Math.max(el.clientWidth, 240), rowH = 40, H = linhas.length * rowH;
+  const max = Math.max(1, ...linhas.map((l) => l.v)); const pw = W - 44;
+  let g = '';
+  linhas.forEach((l, i) => {
+    const y = i * rowH; const w = Math.max((l.v / max) * pw, 2);
+    g += `<g ${dt(`<b>${esc(l.label)}</b><div class="r"><span>Leads</span><strong>${fmtN(l.v)}</strong></div>`)}><rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>`
+      + `<text class="glab" x="0" y="${y + 13}">${esc(l.label.length > 46 ? l.label.slice(0, 44) + '…' : l.label)}</text>`
+      + `<path d="${roundRight(0, y + 20, w, 10, 4)}" fill="${cor}"/><text class="val" x="${w + 8}" y="${y + 29}">${fmtN(l.v)}</text></g>`;
+  });
+  el.innerHTML = svgEl(W, H, g, 'Ranking');
+}
+/** funil (rampa ordinal) */
+function funil(el, etapas) {
+  const W = Math.max(el.clientWidth, 240), rowH = 50, H = etapas.length * rowH;
+  const max = Math.max(1, etapas[0].v); const cores = ['var(--f1)', 'var(--f2)', 'var(--f3)', 'var(--f4)'];
+  let g = '';
+  etapas.forEach((e, i) => {
+    const y = i * rowH; const w = Math.max((e.v / max) * (W - 60), 2);
+    const conv = i ? `${pct(e.v, etapas[i - 1].v)}% da etapa anterior` : 'ponto de partida';
+    g += `<g ${dt(`<b>${esc(e.label)}</b><div class="r"><span>Pessoas</span><strong>${fmtN(e.v)}</strong></div><div class="r"><span>${conv}</span></div>`)}><rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>`
+      + `<text class="glab" x="0" y="${y + 14}">${esc(e.label)}</text>`
+      + `<text x="${W}" y="${y + 14}" text-anchor="end">${i ? pct(e.v, etapas[0].v) + '% do total' : ''}</text>`
+      + `<path d="${roundRight(0, y + 21, w, 16, 4)}" fill="${cores[i]}"/><text class="val" x="${w + 8}" y="${y + 34}">${fmtN(e.v)}</text></g>`;
+  });
+  el.innerHTML = svgEl(W, H, g, 'Funil do remarketing');
+}
+/** mapa de calor dia × faixa de 2 horas */
+function calor(el, m) {
+  const W = Math.max(el.clientWidth, 260), L = 34, T = 4, cols = 12, rows = 7, B = 20;
+  const cw = (W - L) / cols, ch = 24, H = T + rows * ch + B;
+  const max = Math.max(1, ...m.flat()); const ramp = ['var(--h1)', 'var(--h2)', 'var(--h3)', 'var(--h4)', 'var(--h5)', 'var(--h6)'];
+  const ordem = [1, 2, 3, 4, 5, 6, 0];
+  let g = '';
+  ordem.forEach((d, r) => {
+    g += `<text x="${L - 6}" y="${T + r * ch + ch / 2 + 4}" text-anchor="end">${DOW[d]}</text>`;
+    for (let c = 0; c < cols; c++) {
+      const v = m[d][c]; const fill = v ? ramp[Math.min(ramp.length - 1, Math.floor((v / max) * (ramp.length - 0.001)))] : 'var(--h0)';
+      g += `<rect x="${L + c * cw + 1}" y="${T + r * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="3" fill="${fill}" ${dt(`<b>${DOW[d]}, ${String(c * 2).padStart(2, '0')}h–${String(c * 2 + 2).padStart(2, '0')}h</b><div class="r"><span>Leads</span><strong>${fmtN(v)}</strong></div>`)}/>`;
+    }
+  });
+  for (let c = 0; c < cols; c += 3) g += `<text x="${L + c * cw + 2}" y="${H - 4}">${String(c * 2).padStart(2, '0')}h</text>`;
+  el.innerHTML = svgEl(W, H, g, 'Mapa de calor')
+    + `<div class="legend" style="margin:8px 0 0;justify-content:flex-end"><span>menos</span>${ramp.map((c) => `<i class="sw" style="background:${c}"></i>`).join('')}<span>mais</span></div>`;
+}
+function sparkline(vals, cor, w = 120, h = 28) {
+  const max = Math.max(1, ...vals); const step = w / Math.max(1, vals.length - 1);
+  const pts = vals.map((v, i) => `${(i * step).toFixed(1)},${(h - 3 - (v / max) * (h - 6)).toFixed(1)}`);
+  const last = pts[pts.length - 1].split(',');
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="var(--neutral)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${cor}" stroke="var(--surface)" stroke-width="2"/></svg>`;
+}
+/** tabela-gêmea de um gráfico */
+const tabelaSimples = (cab, linhas) => `<div class="tablewrap"><table><thead><tr>${cab.map((c, i) => `<th class="${i ? 'n' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c, i) => `<td class="${i ? 'n' : ''}">${typeof c === 'number' ? fmtN(c) : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function cardChart(nome, desenhar, tabela) {
+  const card = $(`[data-chart="${nome}"]`); const body = $('[data-body]', card);
+  if (st.tabelas.has(nome)) body.innerHTML = tabela(); else desenhar(body);
+}
+const legenda = (series) => series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.label)}</span>`).join('');
+
+// ------------------------------------------------------------ VISÃO GERAL
+function renderGeral() {
+  const r = intervalo(); const leads = filtrar(r);
+  const series = CANAIS.filter((c) => st.canais.has(c.key));
+  const conta = (k) => leads.filter((l) => l.canal === k).length;
+  // herói
+  $('#heroLbl').textContent = `Leads ${r.nome}${st.vend ? ' · ' + vendLabel(st.vend) : ''}`;
+  $('#heroNum').textContent = fmtN(leads.length);
+  const d = $('#heroDelta');
+  if (!r.tudo) {
+    const ant = { de: somaDias(r.de, -r.dias), ate: somaDias(r.de, -1) };
+    const prev = filtrar(ant).length;
+    const diff = leads.length - prev;
+    const nomeAnt = r.dias === 1 ? 'ontem' : `${r.dias} dias anteriores`;
+    d.className = 'delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat');
+    d.textContent = prev ? `${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${Math.abs(pct(diff, prev))}% vs ${nomeAnt} (${fmtN(prev)})` : (leads.length ? `${fmtN(leads.length)} a mais que ${nomeAnt} (0)` : `Igual a ${nomeAnt}`);
+  } else { d.className = 'delta flat'; d.textContent = `desde ${dm(r.de)}`; }
+  // parte-todo
+  const tot = leads.length || 1;
+  $('#share').innerHTML = series.map((s) => { const v = conta(s.key); if (!v) return ''; const p = pct(v, tot); return `<div style="flex:${v};background:${s.color}" ${dt(tipRows(s.label, [[s.color, s.sub, v]]))} class="${s.key === 'orcamento' ? 'dark' : ''}">${p >= 12 ? p + '%' : ''}</div>`; }).join('') || '<div style="flex:1;background:var(--h0)"></div>';
+  $('#share').setAttribute('aria-label', series.map((s) => `${s.label}: ${conta(s.key)}`).join(', '));
+  $('#shareLeg').innerHTML = series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.label)} · ${fmtN(conta(s.key))}</span>`).join('');
+  // indicadores
+  const rmk = leads.filter((l) => l.canal === 'remarketing');
+  const pediram = rmk.filter((l) => l.pediu).length, conv = rmk.filter((l) => l.convertido).length;
+  const semVend = leads.filter((l) => !l.vendedora).length;
+  const dias = []; for (let i = 13; i >= 0; i--) dias.push(somaDias(hoje(), -i));
+  const spark = (k) => sparkline(dias.map((x) => st.dados.leads.filter((l) => l.canal === k && l.em && dia(l.em) === x && (!st.vend || l.vendedora === st.vend || (st.vend === SEM && !l.vendedora))).length), CANAL[k].color, 90, 24);
+  const tiles = [
+    ...CANAIS.map((c) => ({ lbl: `<i class="sw" style="background:${c.color}"></i>${c.label}`, val: st.canais.has(c.key) ? fmtN(conta(c.key)) : '–', foot: `${spark(c.key)}<div>${esc(c.sub)}</div>` })),
+    { lbl: '🔥 Pediram atendimento', val: fmtN(pediram), foot: `tocaram no botão do WhatsApp · ${pct(pediram, rmk.length)}% do remarketing` },
+    { lbl: '✓ Converteram', val: fmtN(conv), foot: `inscreveram-se depois do WhatsApp · ${pct(conv, rmk.length)}%` },
+    { lbl: 'Sem vendedora', val: fmtN(semVend), foot: semVend ? 'antes do rodízio ou falha no alerta' : 'todos os leads têm dona' },
+  ];
+  $('#tiles').innerHTML = tiles.map((t) => `<div class="tile"><div class="lbl">${t.lbl}</div><div class="val">${t.val}</div><div class="foot">${t.foot}</div></div>`).join('');
+
+  // leads por dia (semanas quando o período é longo)
+  const semanal = r.dias > 62;
+  const buckets = [];
+  for (let x = r.de; x <= r.ate; x = somaDias(x, semanal ? 7 : 1)) {
+    const fim = semanal ? (somaDias(x, 6) < r.ate ? somaDias(x, 6) : r.ate) : x;
+    const v = {}; for (const l of leads) { const d2 = dia(l.em); if (d2 >= x && d2 <= fim) v[l.canal] = (v[l.canal] || 0) + 1; }
+    buckets.push({ label: dm(x), titulo: semanal ? `Semana de ${dm(x)} a ${dm(fim)}` : `${DOW[new Date(x + 'T12:00:00Z').getUTCDay()]}, ${dm(x)}`, v });
+  }
+  $('[data-chart="dia"] [data-leg]').innerHTML = legenda(series);
+  cardChart('dia', (el) => colunas(el, buckets, series), () => tabelaSimples(['Dia', ...series.map((s) => s.label), 'Total'], buckets.map((b) => [b.titulo, ...series.map((s) => b.v[s.key] || 0), series.reduce((a, s) => a + (b.v[s.key] || 0), 0)])));
+
+  // por vendedora (sempre todas, para comparar)
+  const todos = filtrar(r, { ignorarVend: true });
+  const linhas = vendedoras(todos).map((v) => { const ls = todos.filter((l) => (v === SEM ? !l.vendedora : l.vendedora === v)); const vv = {}; ls.forEach((l) => (vv[l.canal] = (vv[l.canal] || 0) + 1)); return { key: v, label: vendLabel(v), v: vv, total: ls.length }; });
+  $('[data-chart="vendas"] [data-leg]').innerHTML = legenda(series);
+  cardChart('vendas', (el) => barras(el, linhas, series, { onClick: (k) => { st.vend = k; $('#vend').value = k; st.tab = 'leads'; render(); } }),
+    () => tabelaSimples(['Vendedora', ...series.map((s) => s.label), 'Total'], linhas.map((l) => [l.label, ...series.map((s) => l.v[s.key] || 0), l.total])));
+  const reais = linhas.filter((l) => l.key !== SEM && st.dados.vendedoras.includes(l.key));
+  if (reais.length > 1 && todos.length) {
+    const mx = reais.reduce((a, b) => (b.total > a.total ? b : a)), mn = reais.reduce((a, b) => (b.total < a.total ? b : a));
+    const gap = mx.total - mn.total;
+    $('#equilibrio').innerHTML = gap <= 1 ? `<span>⚖️</span><div><b>Rodízio equilibrado.</b> A diferença entre quem mais e quem menos recebeu é de ${gap} lead${gap === 1 ? '' : 's'}.</div>`
+      : `<span>⚖️</span><div><b>${esc(mx.label)}</b> recebeu ${fmtN(mx.total)} e <b>${esc(mn.label)}</b> ${fmtN(mn.total)} ${r.nome}. O rodízio é contínuo: a diferença se compensa nos próximos leads.</div>`;
+    $('#equilibrio').classList.remove('hidden');
+  } else $('#equilibrio').classList.add('hidden');
+
+  // funil (pelo clique no período)
+  const fz = st.dados.funil.filter((f) => noPeriodo(f[0], r));
+  const etapas = [
+    { label: 'Clicaram no e-mail', v: fz.length },
+    { label: 'Receberam o WhatsApp', v: fz.filter((f) => f[2]).length },
+    { label: 'Pediram atendimento', v: fz.filter((f) => f[3]).length },
+    { label: 'Converteram (inscrição)', v: fz.filter((f) => f[4]).length },
+  ];
+  cardChart('funil', (el) => funil(el, etapas), () => tabelaSimples(['Etapa', 'Pessoas', '% do total'], etapas.map((e) => [e.label, e.v, pct(e.v, etapas[0].v) + '%'])));
+
+  // hotéis
+  const hc = {}; leads.filter((l) => l.hotel).forEach((l) => (hc[l.hotel] = (hc[l.hotel] || 0) + 1));
+  const hot = Object.entries(hc).map(([label, v]) => ({ label, v })).sort((a, b) => b.v - a.v).slice(0, 7);
+  cardChart('hoteis', (el) => ranking(el, hot, 'var(--s2)', 'Nenhum formulário de pacote no período'), () => tabelaSimples(['Hotel', 'Leads'], hot.map((h) => [h.label, h.v])));
+
+  // calor
+  const m = Array.from({ length: 7 }, () => Array(12).fill(0));
+  leads.forEach((l) => { m[dow(l.em)][Math.floor(hora(l.em) / 2)]++; });
+  cardChart('calor', (el) => calor(el, m), () => tabelaSimples(['Dia', ...Array.from({ length: 12 }, (_, c) => `${String(c * 2).padStart(2, '0')}h`)], [1, 2, 3, 4, 5, 6, 0].map((d2) => [DOW[d2], ...m[d2]])));
+
+  // e-mails
+  const ec = {}; rmk.forEach((l) => { const k = l.detalhe || '—'; ec[k] = (ec[k] || 0) + 1; });
+  const em = Object.entries(ec).map(([label, v]) => ({ label, v })).sort((a, b) => b.v - a.v).slice(0, 6);
+  cardChart('emails', (el) => ranking(el, em, 'var(--s1)', 'Nenhum lead de remarketing no período'), () => tabelaSimples(['E-mail', 'Leads'], em.map((h) => [h.label, h.v])));
+
+  // feed
+  $('#feed').innerHTML = leads.slice(0, 8).map((l) => `<li><i class="dot" style="background:${CANAL[l.canal].color}"></i><div><div><b>${esc(l.nome)}</b>${l.empresa ? ` <span class="muted">· ${esc(l.empresa)}</span>` : ''}</div><div class="muted">${esc(CANAL[l.canal].label)}${l.hotel ? ' · ' + esc(l.hotel) : ''} → <b style="color:var(--text)">${esc(vendLabel(l.vendedora))}</b></div></div><span class="t">${atras(l.em)}</span></li>`).join('') || '<li class="empty">Nenhum lead no período</li>';
+}
+
+// ------------------------------------------------------------ VENDEDORAS
+function metricas(ls) {
+  const rmk = ls.filter((l) => l.canal === 'remarketing');
+  return { total: ls.length, rmk: rmk.length, portal: ls.filter((l) => l.canal === 'portal').length, orc: ls.filter((l) => l.canal === 'orcamento').length,
+    pediram: rmk.filter((l) => l.pediu).length, conv: rmk.filter((l) => l.convertido).length, ultimo: ls[0]?.em || null };
+}
+function renderVendedoras() {
+  const r = intervalo(); const todos = filtrar(r, { ignorarVend: true });
+  const lista = vendedoras(todos).filter((v) => !st.vend || v === st.vend);
+  const dias = []; for (let i = 13; i >= 0; i--) dias.push(somaDias(hoje(), -i));
+  const cards = lista.map((v) => {
+    const ls = todos.filter((l) => (v === SEM ? !l.vendedora : l.vendedora === v)); const m = metricas(ls);
+    const serie = dias.map((x) => st.dados.leads.filter((l) => st.canais.has(l.canal) && (v === SEM ? !l.vendedora : l.vendedora === v) && l.em && dia(l.em) === x).length);
+    const partes = CANAIS.filter((c) => st.canais.has(c.key)).map((c) => [c, ls.filter((l) => l.canal === c.key).length]).filter(([, n]) => n);
+    return `<div class="card seller" data-v="${esc(v)}" tabindex="0" role="button" aria-label="Ver leads de ${esc(vendLabel(v))}">
+      <div class="who"><div class="av ${v === SEM ? 'gray' : ''}">${esc(iniciais(v))}</div><div><div class="name">${esc(vendLabel(v))}</div><div class="meta">${m.ultimo ? 'último lead ' + atras(m.ultimo) : 'nenhum lead no período'}</div></div></div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px"><div><div class="num">${fmtN(m.total)}</div><div class="meta">leads ${esc(r.nome)}</div></div>${sparkline(serie, 'var(--s1)')}</div>
+      <div class="thin">${partes.map(([c, n]) => `<div style="flex:${n};background:${c.color}" ${dt(tipRows(c.label, [[c.color, c.sub, n]]))}></div>`).join('') || '<div style="flex:1;background:var(--h0)"></div>'}</div>
+      <div class="kv">${CANAIS.filter((c) => st.canais.has(c.key)).map((c) => `<span><i class="sw" style="background:${c.color}"></i> ${c.label}</span><b>${fmtN(ls.filter((l) => l.canal === c.key).length)}</b>`).join('')}
+      <span>🔥 Pediram atendimento</span><b>${fmtN(m.pediram)}</b><span>✓ Converteram</span><b>${fmtN(m.conv)}${m.rmk ? ` <span class="muted">(${pct(m.conv, m.rmk)}%)</span>` : ''}</b></div></div>`;
+  });
+  $('#sellers').innerHTML = cards.join('') || '<div class="empty">Nenhuma vendedora</div>';
+  $$('.seller').forEach((c) => { const go = () => { st.vend = c.dataset.v; $('#vend').value = c.dataset.v; st.tab = 'leads'; render(); }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
+  const linhas = vendedoras(todos).map((v) => [v, metricas(todos.filter((l) => (v === SEM ? !l.vendedora : l.vendedora === v)))]);
+  $('#ranking').innerHTML = `<thead><tr><th>Vendedora</th><th class="n">Total</th>${CANAIS.map((c) => `<th class="n"><i class="sw" style="background:${c.color}"></i> ${c.label}</th>`).join('')}<th class="n">🔥 Pediram</th><th class="n">✓ Converteram</th><th class="n">Conversão</th><th>Último lead</th></tr></thead><tbody>`
+    + linhas.sort((a, b) => b[1].total - a[1].total).map(([v, m]) => `<tr><td><b>${esc(vendLabel(v))}</b></td><td class="n"><b>${fmtN(m.total)}</b></td><td class="n">${fmtN(m.rmk)}</td><td class="n">${fmtN(m.portal)}</td><td class="n">${fmtN(m.orc)}</td><td class="n">${fmtN(m.pediram)}</td><td class="n">${fmtN(m.conv)}</td><td class="n">${m.rmk ? pct(m.conv, m.rmk) + '%' : '–'}</td><td class="muted">${m.ultimo ? dataHora(m.ultimo) : '–'}</td></tr>`).join('') + '</tbody>';
+}
+
+// ------------------------------------------------------------ LEADS
+function leadsTabela() {
+  const r = intervalo(); const q = st.busca.trim().toLowerCase();
+  return filtrar(r).filter((l) => {
+    if (st.sit === 'hot' && !l.pediu) return false;
+    if (st.sit === 'win' && !l.convertido) return false;
+    if (st.sit === 'rep' && !l.repetido) return false;
+    if (st.sit === 'sem' && l.vendedora) return false;
+    if (!q) return true;
+    return [l.nome, l.empresa, l.email, l.telefone, l.hotel, l.detalhe, l.cidade].join(' ').toLowerCase().includes(q);
+  });
+}
+const flags = (l) => [l.pediu ? `<span class="flag hot" title="Pediu atendimento em ${dataHora(l.pediu)}">Pediu atendimento</span>` : '', l.convertido ? `<span class="flag win" title="Inscreveu-se em ${dataHora(l.convertido)}">Converteu</span>` : '',
+  l.repetido ? '<span class="flag">Enviou de novo</span>' : '', l.doRemarketing ? '<span class="flag">Veio do remarketing</span>' : ''].join('');
+const wa = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 12 ? `https://wa.me/${d}` : ''; };
+function renderLeads() {
+  const ls = leadsTabela();
+  $('#contagem').textContent = `${fmtN(ls.length)} lead${ls.length === 1 ? '' : 's'}`;
+  const vis = ls.slice(0, st.limite);
+  $('#tabela').innerHTML = `<thead><tr><th>Quando</th><th>Lead</th><th>Origem</th><th>Detalhe</th><th>Vendedora</th><th>Situação</th><th>Abrir</th></tr></thead><tbody>`
+    + (vis.map((l) => `<tr class="click" data-id="${esc(l.id)}"><td class="muted" style="white-space:nowrap">${dataHora(l.em)}</td>
+      <td><b>${esc(l.nome)}</b>${l.empresa ? `<div class="muted">${esc(l.empresa)}</div>` : ''}</td>
+      <td><span class="badge"><i class="sw" style="background:${CANAL[l.canal].color}"></i>${CANAL[l.canal].label}</span></td>
+      <td class="muted">${esc(l.hotel || l.detalhe)}</td>
+      <td>${l.vendedora ? esc(l.vendedora) : '<span class="muted">Sem vendedora</span>'}</td>
+      <td>${flags(l) || '<span class="muted">–</span>'}</td>
+      <td class="act">${wa(l.telefone) ? `<a href="${wa(l.telefone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${l.crm ? `<a href="${esc(l.crm)}" target="_blank" rel="noopener">CRM</a>` : ''}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="empty">Nenhum lead com esses filtros</td></tr>`) + '</tbody>';
+  $('#mais').classList.toggle('hidden', ls.length <= st.limite);
+  $$('#tabela tr.click').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a')) abrir(tr.dataset.id); }));
+}
+function abrir(id) {
+  const l = st.dados.leads.find((x) => x.id === id); if (!l) return;
+  const linhas = [['Origem', `${CANAL[l.canal].label} · ${CANAL[l.canal].sub}`], ['Chegou em', dataHora(l.em)], ['Vendedora', vendLabel(l.vendedora)], ['Empresa', l.empresa], ['E-mail', l.email], ['WhatsApp', l.telefone ? '+' + l.telefone : ''],
+    [l.canal === 'remarketing' ? 'E-mail clicado' : 'Página', l.detalhe], ['Clique no e-mail', dataHora(l.clique)], ['Hotel', l.hotel], ['Participará como', l.participante], ['Cidade', l.cidade], ['Pessoas', l.pessoas],
+    ['Chegada', l.chegada], ['Saída', l.saida], ['Pediu atendimento', dataHora(l.pediu)], ['Converteu', dataHora(l.convertido)], ['Aviso do dia seguinte', dataHora(l.aviso)], ['UTMs', l.utms]].filter(([, v]) => v);
+  $('#dBody').innerHTML = `<h3 id="dTitle">${esc(l.nome)}</h3><span class="badge"><i class="sw" style="background:${CANAL[l.canal].color}"></i>${CANAL[l.canal].label}</span> ${flags(l)}
+    <dl>${linhas.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="act">${wa(l.telefone) ? `<a href="${wa(l.telefone)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : ''}${l.crm ? `<a href="${esc(l.crm)}" target="_blank" rel="noopener">🔗 Abrir no CRM</a>` : ''}</div>`;
+  $('#drawer').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); $('#drawer .x').focus();
+}
+const fechar = () => { $('#drawer').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); };
+$('#drawer .bg').addEventListener('click', fechar); $('#drawer .x').addEventListener('click', fechar);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+$('#csv').addEventListener('click', () => {
+  const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['Quando', 'Nome', 'Empresa', 'E-mail', 'WhatsApp', 'Origem', 'Detalhe', 'Hotel', 'Vendedora', 'Pediu atendimento', 'Converteu', 'Enviou de novo', 'CRM'];
+  const rows = leadsTabela().map((l) => [dataHora(l.em), l.nome, l.empresa, l.email, l.telefone, CANAL[l.canal].label, l.detalhe, l.hotel, vendLabel(l.vendedora), dataHora(l.pediu), dataHora(l.convertido), l.repetido ? 'sim' : '', l.crm]);
+  const blob = new Blob(['﻿' + [head, ...rows].map((r) => r.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `leads-abradilan-${hoje()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ------------------------------------------------------------ controles
+function render() {
+  if (!st.dados) return;
+  if (location.hash.slice(1) !== st.tab) history.replaceState(null, '', st.tab === 'geral' ? location.pathname : '#' + st.tab);
+  $$('nav.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
+  $$('section[data-view]').forEach((s) => s.classList.toggle('hidden', s.dataset.view !== st.tab));
+  $$('#periodo button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === st.periodo)));
+  $('#range').classList.toggle('on', st.periodo === 'custom');
+  $$('#canais .chip').forEach((b) => b.setAttribute('aria-pressed', String(st.canais.has(b.dataset.c))));
+  if (st.tab === 'geral') renderGeral(); else if (st.tab === 'vendedoras') renderVendedoras(); else renderLeads();
+}
+$('#canais').insertAdjacentHTML('beforeend', CANAIS.map((c) => `<button class="chip" data-c="${c.key}" aria-pressed="true" title="${esc(c.sub)}"><i class="sw" style="background:${c.color}"></i>${c.label}</button>`).join(''));
+$$('#canais .chip').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.c;
+  if (st.canais.has(k)) { if (st.canais.size > 1) st.canais.delete(k); } else st.canais.add(k);
+  render();
+}));
+$$('#periodo button').forEach((b) => b.addEventListener('click', () => {
+  st.periodo = b.dataset.p;
+  if (st.periodo === 'custom' && !st.de) { st.ate = hoje(); st.de = somaDias(st.ate, -13); $('#de').value = st.de; $('#ate').value = st.ate; }
+  render();
+}));
+$('#de').addEventListener('change', (e) => { st.de = e.target.value; render(); });
+$('#ate').addEventListener('change', (e) => { st.ate = e.target.value; render(); });
+$('#vend').addEventListener('change', (e) => { st.vend = e.target.value; render(); });
+$$('nav.tabs button').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.tab; render(); }));
+$$('[data-goto]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.goto; render(); }));
+$('#busca').addEventListener('input', (e) => { st.busca = e.target.value; st.limite = 50; renderLeads(); });
+$('#sit').addEventListener('change', (e) => { st.sit = e.target.value; st.limite = 50; renderLeads(); });
+$('#mais').addEventListener('click', () => { st.limite += 100; renderLeads(); });
+$$('[data-chart] .tbtn').forEach((b) => b.addEventListener('click', () => {
+  const n = b.closest('[data-chart]').dataset.chart;
+  if (st.tabelas.has(n)) st.tabelas.delete(n); else st.tabelas.add(n);
+  b.setAttribute('aria-pressed', String(st.tabelas.has(n))); b.textContent = st.tabelas.has(n) ? 'Gráfico' : 'Tabela';
+  render();
+}));
+// tema
+const raiz = document.documentElement;
+try { const t = localStorage.getItem('dir-tema'); if (t) raiz.dataset.theme = t; } catch {}
+$('#theme').addEventListener('click', () => {
+  const escuro = raiz.dataset.theme ? raiz.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  raiz.dataset.theme = escuro ? 'light' : 'dark';
+  try { localStorage.setItem('dir-tema', raiz.dataset.theme); } catch {}
+});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+
+// ------------------------------------------------------------ dados (atualiza a cada minuto)
+async function carregar() {
+  const main = $('main');
+  if (st.dados) main.classList.add('stale');
+  try {
+    const r = await fetch('/diretoria/api/dados', { cache: 'no-store' });
+    if (r.status === 401) { location.reload(); return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    st.dados = await r.json();
+    const sel = $('#vend'); const atual = st.vend;
+    const nomes = vendedoras(st.dados.leads);
+    sel.innerHTML = '<option value="">Todas</option>' + nomes.map((v) => `<option value="${esc(v)}">${esc(vendLabel(v))}</option>`).join('');
+    sel.value = nomes.includes(atual) ? atual : '';
+    st.vend = sel.value;
+    $('#live').innerHTML = `<i></i><span>Ao vivo · atualizado às ${new Date(st.dados.geradoEm).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}</span>`;
+    render();
+  } catch (e) {
+    $('#live').innerHTML = `<span>⚠️ Sem conexão — tentando de novo</span>`;
+  } finally { main.classList.remove('stale'); }
+}
+carregar();
+setInterval(carregar, 60000);
+</script>
+</body>
+</html>

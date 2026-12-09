@@ -91,6 +91,39 @@ O painel mostra:
 
 Ele se atualiza sozinho a cada minuto.
 
+## Painel da Diretoria (`/diretoria`)
+
+Painel para diretores e coordenadores acompanharem os leads e a distribuição entre as vendedoras. Ele só mostra os
+dados e não deixa enviar nem mudar nada. O endereço é `https://remarketing.mais.tur.br/diretoria`. O login é próprio,
+com `DIRETORIA_USUARIO` (padrão `diretoria`) e `DIRETORIA_SENHA`. Quem está logado no painel técnico também entra.
+
+O painel junta três origens de lead:
+- **Remarketing:** quem clicou no e-mail e recebeu o WhatsApp.
+- **Portal:** formulários das páginas de `abradilan.mais.tur.br`, como os pacotes de hotel e "não encontrou o hotel".
+- **Orçamento:** formulário de `abradilan.mais.tur.br/orcamento`.
+
+Os formulários ficam na tabela `formularios`, que é preenchida a cada `POST /api/lead-formulario`. Na primeira
+subida, ela é montada a partir dos alertas já registrados. Envios de teste da equipe não entram nos números: são os
+telefones da equipe e nomes com "teste" ou "Mais Corporativo".
+
+O painel tem três abas e todas usam os mesmos filtros: período, origem e vendedora.
+- **Visão geral:**
+  - total do período, com a comparação com o período anterior;
+  - participação de cada origem;
+  - leads por dia e distribuição por vendedora;
+  - funil do remarketing (clique, WhatsApp, pedido de atendimento e inscrição);
+  - hotéis mais procurados;
+  - mapa de calor de dia e horário;
+  - últimos leads e e-mails que mais geraram leads.
+- **Vendedoras:** um cartão por vendedora e uma tabela comparativa. Clicar numa vendedora abre a lista de leads dela.
+- **Leads:** lista com busca, filtro por situação, detalhes do lead, links do WhatsApp e do CRM e exportação para planilha.
+
+Cada gráfico tem o botão **Tabela**, que mostra os mesmos números em forma de tabela. A página se atualiza sozinha a
+cada minuto e tem tema claro e escuro.
+
+Ainda pendente: a etapa do lead no kanban do CRM e o primeiro contato da vendedora. Isso depende de o CRM enviar esses
+dados por webhook ou API.
+
 ## Quais e-mails entram no remarketing
 
 A escolha é feita no painel, no quadro **E-mails do remarketing**:

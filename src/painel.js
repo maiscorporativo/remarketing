@@ -13,6 +13,8 @@
  *   POST /api/alerta-lead → lead pediu atendimento (vem do n8n, com CRON_TOKEN): alerta para a vendedora dona do lead
  *   POST /api/lead-formulario → formulário do portal enviado (vem do n8n, com CRON_TOKEN): alerta para a vendedora da vez
  *   POST /api/redistribuir → {desde, ate} (com CRON_TOKEN): leads do período vão para as vendedoras pelo rodízio
+ *   GET /diretoria      → Painel da Diretoria (login próprio: DIRETORIA_USUARIO / DIRETORIA_SENHA)
+ *   GET /diretoria/api/dados → leads de todas as origens, para o painel da diretoria
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -25,8 +27,10 @@ import { existsSync } from 'node:fs';
 import { config } from './config.js';
 import { getFiltro, entraPelaData, validarFiltro } from './filtro.js';
 import { consultar, NOME_SERVICO } from './eventos.js';
+import { dadosDiretoria } from './diretoria.js';
 
 const HTML = path.join(path.dirname(fileURLToPath(import.meta.url)), 'painel.html');
+const HTML_DIRETORIA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'diretoria.html');
 const MAX_TENTATIVAS = 5;
 
 function status(ctrl) {
@@ -115,8 +119,8 @@ function eventosCsv(url) {
 }
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const page = (res, code, html) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8' }); res.end(html); };
-const loginHtml = (erro) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Remarketing ABRADILAN</title><style>
+const loginHtml = (erro, { titulo = 'Remarketing ABRADILAN', sub = 'Acompanhamento dos envios · Hospedagem 2027', action = '/login' } = {}) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${titulo}</title><style>
 :root{--page:#f6f7f9;--surface:#fff;--border:#e3e6eb;--text:#191919;--text-2:#5f6670;--accent:#257de0;--critical:#dc3c3d}
 @media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--border:#2e2e2e;--text:#efefef;--text-2:#a7a7a7;--accent:#338ced}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--page);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
@@ -127,8 +131,8 @@ input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:
 input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 button{width:100%;margin-top:20px;padding:11px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .err{color:var(--critical);font-size:13px;margin:12px 0 0}
-</style></head><body><form method="post" action="/login">
-<h1>Remarketing ABRADILAN</h1><p>Acompanhamento dos envios · Hospedagem 2027</p>
+</style></head><body><form method="post" action="${action}">
+<h1>${titulo}</h1><p>${sub}</p>
 <label for="u">Usuário</label><input id="u" name="usuario" autocomplete="username" required autofocus>
 <label for="s">Senha</label><input id="s" name="senha" type="password" autocomplete="current-password" required>
 ${erro ? `<div class="err">${erro}</div>` : ''}<button>Entrar</button></form></body></html>`;
@@ -149,6 +153,16 @@ export function startPainel(ctrl) {
     return !!m && Number(m[1]) > Date.now() && same(m[2], sign(m[1]));
   };
   const tentativas = new Map(); // ip → [falhas, desde]
+  // Painel da Diretoria: login próprio (DIRETORIA_USUARIO / DIRETORIA_SENHA); quem está logado no painel técnico também entra
+  const dirUser = process.env.DIRETORIA_USUARIO || 'diretoria';
+  const dirPass = process.env.DIRETORIA_SENHA || '';
+  const dirSecret = crypto.createHash('sha256').update(`diretoria:${dirUser}:${dirPass}`).digest();
+  const dirSign = (exp) => crypto.createHmac('sha256', dirSecret).update(String(exp)).digest('base64url');
+  const dirLogado = (req) => {
+    const m = /(?:^|;\s*)diretoria=(\d+)\.([\w-]+)/.exec(req.headers.cookie || '');
+    return (!!dirPass && !!m && Number(m[1]) > Date.now() && same(m[2], dirSign(m[1]))) || logado(req);
+  };
+  const dirLogin = { titulo: 'Painel da Diretoria', sub: 'Leads ABRADILAN Conexão Farma 2027 · distribuição comercial', action: '/diretoria/login' };
 
   http.createServer(async (req, res) => {
     // nada deste painel pode ficar em cache na CDN da hospedagem: a resposta depende de quem está logado
@@ -198,6 +212,34 @@ export function startPainel(ctrl) {
       catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
     }
     if (url.pathname === '/saude') return json(res, 200, { ok: true, em: new Date().toISOString() });
+
+    // ---------------------------------------------------------------- Painel da Diretoria
+    if (url.pathname === '/diretoria/login' && req.method === 'POST') {
+      let body = ''; for await (const ch of req) { body += ch; if (body.length > 4096) break; }
+      const f = new URLSearchParams(body);
+      const [falhas = 0, desde = 0] = tentativas.get(ip) || [];
+      if (falhas >= 5 && Date.now() - desde < 15 * 6e4) return page(res, 429, loginHtml('Muitas tentativas. Aguarde 15 minutos.', dirLogin));
+      if (dirPass && (same(f.get('usuario') || '', dirUser) & same(f.get('senha') || '', dirPass))) {
+        tentativas.delete(ip);
+        const exp = Date.now() + 7 * 24 * 3600e3; // diretoria: sessão de 7 dias
+        res.writeHead(303, { location: '/diretoria', 'set-cookie': `diretoria=${exp}.${dirSign(exp)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secure}` });
+        return res.end();
+      }
+      tentativas.set(ip, [falhas + 1, falhas ? desde : Date.now()]);
+      return page(res, 401, loginHtml(dirPass ? 'Usuário ou senha incorretos.' : 'Acesso da diretoria ainda não configurado (DIRETORIA_SENHA).', dirLogin));
+    }
+    if (url.pathname === '/diretoria/sair') { res.writeHead(303, { location: '/diretoria', 'set-cookie': 'diretoria=; Path=/; Max-Age=0' }); return res.end(); }
+    if (url.pathname === '/diretoria' || url.pathname.startsWith('/diretoria/')) {
+      if (!dirLogado(req)) {
+        if (url.pathname.startsWith('/diretoria/api/')) return json(res, 401, { erro: 'login' });
+        return page(res, 200, loginHtml('', dirLogin));
+      }
+      try {
+        if (url.pathname === '/diretoria/api/dados') return json(res, 200, dadosDiretoria());
+        if (url.pathname === '/diretoria' || url.pathname === '/diretoria/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(readFileSync(HTML_DIRETORIA)); }
+      } catch (e) { return json(res, 500, { erro: e.message }); }
+      res.writeHead(404); return res.end('Não encontrado');
+    }
 
     if (url.pathname === '/login' && req.method === 'POST') {
       let body = ''; for await (const ch of req) { body += ch; if (body.length > 4096) break; }
