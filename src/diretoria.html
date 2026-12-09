@@ -542,7 +542,7 @@ function renderGeral() {
     ...CANAIS.map((c) => ({ lbl: `<i class="sw" style="background:${c.color}"></i>${c.label}`, val: st.canais.has(c.key) ? fmtN(conta(c.key)) : '–', foot: `${spark(c.key)}<div>${esc(c.sub)}</div>` })),
     { lbl: '🔥 Pediram atendimento', val: fmtN(pediram), foot: `tocaram no botão do WhatsApp · ${pct(pediram, rmk.length)}% do remarketing` },
     { lbl: '✓ Converteram', val: fmtN(conv), foot: `inscreveram-se depois do WhatsApp · ${pct(conv, rmk.length)}%` },
-    { lbl: 'Sem vendedora', val: fmtN(semVend), foot: semVend ? 'antes do rodízio ou falha no alerta' : 'todos os leads têm dona' },
+    { lbl: 'Sem vendedora', val: fmtN(semVend), foot: semVend ? 'leads surgiram antes do rodízio' : 'todos os leads têm dona' },
   ];
   $('#tiles').innerHTML = tiles.map((t) => `<div class="tile"><div class="lbl">${t.lbl}</div><div class="val">${t.val}</div><div class="foot">${t.foot}</div></div>`).join('');
 
