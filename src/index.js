@@ -30,6 +30,16 @@ const log = (...a) => console.log(`[${new Date().toLocaleString('pt-BR')}]`, ...
 const utc = (s) => new Date(String(s).replace(' ', 'T') + 'Z'); // Mautic grava em UTC
 const sqlDate = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
 
+/** Está dentro do horário permitido para o WhatsApp automático? (hora de Brasília) */
+function noHorarioEnvio(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
+  const h = Number(p.hour) % 24;
+  const { inicio, fim, dias } = config.horarioEnvio;
+  return dias.includes(dia) && h >= inicio && h < fim;
+}
+
 // ---------------------------------------------------------------- 1. cliques
 async function syncClicks() {
   const desde = sqlDate(new Date(Date.now() - config.janelaDias * 864e5));
@@ -295,7 +305,10 @@ async function ciclo() {
   const inscritos = await etapaCiclo('mautic', 'Ler inscrições do formulário', loadInscritos);
   marcarConversoes(inscritos);
   await etapaCiclo('mautic', 'Atualizar contatos', () => refreshContatos(inscritos));
-  const real = automatico();
+  // fora do horário permitido (padrão: seg a sáb, 8h às 20h) o lead espera na fila e sai no próximo horário
+  const foraHorario = automatico() && !noHorarioEnvio();
+  if (foraHorario) log(`fora do horário de envio (${config.horarioEnvio.inicio}h às ${config.horarioEnvio.fim}h, dias ${config.horarioEnvio.dias.join(',')}): os WhatsApps prontos esperam o próximo horário`);
+  const real = automatico() && !foraHorario;
   const d = await disparar({ real, origem: 'automático', lote: real ? `A${Date.now().toString(36)}` : null });
   // aviso do dia seguinte para a equipe (independe do botão de envios automáticos: avisa sobre quem JÁ recebeu)
   if (podeEnviar()) {
@@ -308,7 +321,7 @@ async function ciclo() {
   log(`ciclo: ${c.hitsLidos} clique(s) lido(s), ${c.cliquesNovos} novo(s) no site via ${c.emailsAlvo} e-mail(s) [ABRADILAN] | ${d.enviados} disparo(s), ${d.aguardando} aguardando prazo`);
   // só registra ciclos em que algo aconteceu (evita poluir o relatório a cada 15 min)
   if (c.cliquesNovos || d.enviados) registrar({ nivel: 'info', servico: 'sistema', acao: 'Verificação automática',
-    mensagem: `${c.cliquesNovos} clique(s) novo(s) no site · ${d.enviados} WhatsApp enviado(s)${real ? '' : ' (envios automáticos pausados)'}` , origem: 'automático' });
+    mensagem: `${c.cliquesNovos} clique(s) novo(s) no site · ${d.enviados} WhatsApp enviado(s)${real ? '' : foraHorario ? ' (fora do horário de envio — saem às ' + config.horarioEnvio.inicio + 'h do próximo dia de envio)' : ' (envios automáticos pausados)'}` , origem: 'automático' });
 }
 
 function relatorio() {

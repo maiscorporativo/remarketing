@@ -18,6 +18,13 @@ export const config = {
   intervaloMin: Math.max(2, num(env.INTERVALO_MINUTOS, 15)),
   maxPorCiclo: num(env.MAX_POR_CICLO, 30),
   pausaSeg: num(env.PAUSA_ENTRE_ENVIOS, 8),
+  // horário em que o WhatsApp automático pode sair (hora de Brasília); fora dele o lead espera na fila
+  horarioEnvio: {
+    inicio: Math.min(23, Math.max(0, num(env.ENVIO_HORA_INICIO, 8))),
+    fim: Math.min(24, Math.max(1, num(env.ENVIO_HORA_FIM, 20))), // até 19:59
+    // 0 = domingo … 6 = sábado
+    dias: String(env.ENVIO_DIAS ?? '1,2,3,4,5,6').split(',').map((x) => Number(x.trim())).filter((x) => x >= 0 && x <= 6),
+  },
   dryRun: /^(1|true|sim)$/i.test(env.DRY_RUN ?? '1'),
   botconversa: {
     apiKey: env.BOTCONVERSA_API_KEY || '',
