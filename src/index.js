@@ -237,6 +237,13 @@ const controles = {
     return { executado: true, ultimoCiclo: getState('ultimoCiclo') };
   },
   proximos: (n, soFalhas) => proximos(n, soFalhas),
+  /** Libera, só por hoje, os avisos do dia seguinte segurados pelo freio de segurança (saem na próxima verificação) */
+  liberarAvisos() {
+    const hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+    setState('avisosLiberados', hoje);
+    registrar({ nivel: 'aviso', servico: 'painel', acao: 'Avisos do dia seguinte liberados', mensagem: `Freio de segurança liberado para ${hoje}: ${pendentesAcompanhamento().length} lead(s) vão para as vendedoras na próxima verificação`, origem: 'painel' });
+    return { ok: true, liberadoPara: hoje, pendentes: pendentesAcompanhamento().length };
+  },
   /** Redistribui pelo rodízio os leads de um período (na fila, para não cruzar com o ciclo) */
   redistribuir(opts) {
     if (!podeEnviar()) throw new Error('Envio indisponível: confira a chave do Botconversa no .env');
@@ -300,6 +307,30 @@ async function etapaCiclo(servico, acao, fn, origem = 'automático') {
   }
 }
 
+/** Avisa quem cuida do sistema (CARGA_INICIAL_PARA, padrão: Paulo) que o freio segurou um envio. Falha no aviso não trava nada. */
+async function avisarFreio(texto) {
+  const para = [config.acompanhamento.cargaInicialPara].flat()[0];
+  if (!para) return;
+  try { await enviarTextoEquipe(para.phone, texto); }
+  catch (e) { registrar({ nivel: 'erro', servico: 'botconversa', acao: 'Aviso do freio de segurança', mensagem: `Não chegou para ${para.nome}: ${e.motivo || e.message}` }); }
+}
+
+/**
+ * Freio de segurança do WhatsApp automático: se a fila de prontos passar de FREIO_MAX (ex.: robôs de antivírus
+ * clicando em todos os links logo após o e-mail), nada é enviado, os envios automáticos são PAUSADOS e o responsável
+ * é avisado. Para liberar: "Enviar agora" no painel (alguém aprova) ou reativar os envios automáticos depois de conferir.
+ */
+async function freioDeSeguranca() {
+  const total = proximos(500).length;
+  if (total <= config.freioMax) return false;
+  setState('enviosAutomaticos', false);
+  const msg = `${total} leads ficaram prontos para o WhatsApp de uma vez (limite ${config.freioMax}). Nada foi enviado e os envios automáticos foram PAUSADOS. Confira no painel e, se estiver tudo certo, use "Enviar agora".`;
+  log('🛑 FREIO DE SEGURANÇA:', msg);
+  registrar({ nivel: 'erro', servico: 'sistema', acao: 'Freio de segurança (WhatsApp)', mensagem: msg, origem: 'automático' });
+  await avisarFreio(`🛑 *FREIO DE SEGURANÇA — Remarketing ABRADILAN*\n\n${msg}`);
+  return true;
+}
+
 async function ciclo() {
   const c = await etapaCiclo('mautic', 'Ler cliques dos e-mails', syncClicks);
   const inscritos = await etapaCiclo('mautic', 'Ler inscrições do formulário', loadInscritos);
@@ -308,7 +339,8 @@ async function ciclo() {
   // fora do horário permitido (padrão: seg a sáb, 8h às 20h) o lead espera na fila e sai no próximo horário
   const foraHorario = automatico() && !noHorarioEnvio();
   if (foraHorario) log(`fora do horário de envio (${config.horarioEnvio.inicio}h às ${config.horarioEnvio.fim}h, dias ${config.horarioEnvio.dias.join(',')}): os WhatsApps prontos esperam o próximo horário`);
-  const real = automatico() && !foraHorario;
+  let real = automatico() && !foraHorario;
+  if (real && await freioDeSeguranca()) real = false;
   const d = await disparar({ real, origem: 'automático', lote: real ? `A${Date.now().toString(36)}` : null });
   // aviso do dia seguinte para a equipe (independe do botão de envios automáticos: avisa sobre quem JÁ recebeu)
   if (podeEnviar()) {

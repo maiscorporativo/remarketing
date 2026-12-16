@@ -18,6 +18,8 @@ export const config = {
   intervaloMin: Math.max(2, num(env.INTERVALO_MINUTOS, 15)),
   maxPorCiclo: num(env.MAX_POR_CICLO, 30),
   pausaSeg: num(env.PAUSA_ENTRE_ENVIOS, 8),
+  // freio de segurança: acima disto de uma vez (WhatsApp automático ou aviso do dia seguinte), nada sai sozinho — segura e avisa
+  freioMax: Math.max(1, num(env.FREIO_MAX, 15)),
   // horário em que o WhatsApp automático pode sair (hora de Brasília); fora dele o lead espera na fila
   horarioEnvio: {
     inicio: Math.min(23, Math.max(0, num(env.ENVIO_HORA_INICIO, 8))),

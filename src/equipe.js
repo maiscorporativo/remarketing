@@ -304,6 +304,19 @@ export async function enviarAcompanhamentos({ origem = 'automático' } = {}) {
   }
   const leads = pendentesAcompanhamento();
   if (!leads.length) return { avisados: 0 };
+  // freio de segurança: volume anormal não vai sozinho para o rodízio (os leads esperam; liberar = POST /api/avisos/liberar)
+  const hoje = new Date(Date.now() + BRT).toISOString().slice(0, 10);
+  if (leads.length > config.freioMax && getState('avisosLiberados', '') !== hoje) {
+    if (getState('freioAvisoDia', '') !== hoje) {
+      setState('freioAvisoDia', hoje);
+      const msg = `${leads.length} leads iriam de uma vez para as vendedoras no aviso do dia seguinte (limite ${config.freioMax}). Nada foi enviado: os avisos estão SEGURADOS até alguém liberar.`;
+      registrar({ nivel: 'erro', servico: 'sistema', acao: 'Freio de segurança (aviso do dia seguinte)', mensagem: msg, origem });
+      const para = equipeUnica(config.acompanhamento.cargaInicialPara);
+      if (para) await enviarTextoEquipe(para.phone, `🛑 *FREIO DE SEGURANÇA — Remarketing ABRADILAN*\n\n${msg}`)
+        .catch((e) => registrar({ nivel: 'erro', servico: 'botconversa', acao: 'Aviso do freio de segurança', mensagem: `Não chegou para ${para.nome}: ${e.motivo || e.message}`, origem }));
+    }
+    return { avisados: 0, segurados: leads.length };
+  }
   const marcar = db.prepare('UPDATE contatos SET acompanhamento_em = ? WHERE lead_id = ?');
   const falhou = db.prepare('UPDATE contatos SET acompanhamento_tentativas = COALESCE(acompanhamento_tentativas, 0) + 1 WHERE lead_id = ?');
   const acao = 'Aviso do dia seguinte';

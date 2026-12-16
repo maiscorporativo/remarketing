@@ -298,6 +298,7 @@ export function startPainel(ctrl) {
         try {
           if (url.pathname === '/api/filtro') { await ctrl.mudarFiltro(validarFiltro(b)); return json(res, 200, status(ctrl)); }
           if (url.pathname === '/api/automatico') { ctrl.setAutomatico(!!b.ativo); return json(res, 200, status(ctrl)); }
+          if (url.pathname === '/api/avisos/liberar') return json(res, 200, ctrl.liberarAvisos());
           if (url.pathname === '/api/enviar') { ctrl.enviarAgora(b.quantidade, !!b.soFalhas); return json(res, 200, status(ctrl)); }
         } catch (e) { return json(res, 400, { erro: e.message }); }
         return json(res, 404, { erro: 'não encontrado' });
