@@ -331,6 +331,31 @@ async function freioDeSeguranca() {
   return true;
 }
 
+/**
+ * Sinal de vida às 8h: uma mensagem por dia para o responsável (CARGA_INICIAL_PARA), pela MESMA conta do Botconversa
+ * que avisa as vendedoras. O Botconversa responde "ok" mesmo com o WhatsApp desconectado, então quem não receber
+ * esta mensagem sabe que precisa reconectar antes dos avisos das 9h.
+ */
+async function sinalDeVida() {
+  const para = (config.acompanhamento.cargaInicialPara || [])[0];
+  if (!para) return;
+  const b = new Date(Date.now() - 3 * 3600e3); // horário de Brasília
+  const hoje = b.toISOString().slice(0, 10), hora = b.getUTCHours();
+  if (hora < 8 || hora >= 12 || getState('sinalDeVida', '') === hoje) return; // só de manhã, uma vez por dia
+  setState('sinalDeVida', hoje);
+  const avisos = pendentesAcompanhamento({ ignorarHora: true }).length;
+  const fila = db.prepare("SELECT COUNT(*) n FROM contatos WHERE status IN ('pendente', 'erro')").get().n;
+  const texto = `✅ *Bom dia! Remarketing ABRADILAN ativo*\n\nSe você recebeu esta mensagem, o WhatsApp do Botconversa (conta Mais Corporativo) está *conectado*.\n\n`
+    + `📌 Avisos do dia seguinte às ${config.acompanhamento.hora}h: *${avisos}* lead(s)\n📬 Leads na fila do WhatsApp automático: *${fila}*\n\n`
+    + `_Se um dia esta mensagem não chegar até as 8h15, reconecte o WhatsApp no Botconversa antes das ${config.acompanhamento.hora}h._`;
+  try {
+    await enviarTextoEquipe(para.phone, texto);
+    registrar({ nivel: 'ok', servico: 'botconversa', acao: 'Sinal de vida (8h)', mensagem: `Enviado para ${para.nome}`, origem: 'automático' });
+  } catch (e) {
+    registrar({ nivel: 'erro', servico: 'botconversa', acao: 'Sinal de vida (8h)', mensagem: `Não chegou para ${para.nome}: ${e.motivo || e.message}`, origem: 'automático' });
+  }
+}
+
 async function ciclo() {
   const c = await etapaCiclo('mautic', 'Ler cliques dos e-mails', syncClicks);
   const inscritos = await etapaCiclo('mautic', 'Ler inscrições do formulário', loadInscritos);
@@ -343,6 +368,7 @@ async function ciclo() {
   if (real && await freioDeSeguranca()) real = false;
   const d = await disparar({ real, origem: 'automático', lote: real ? `A${Date.now().toString(36)}` : null });
   // aviso do dia seguinte para a equipe (independe do botão de envios automáticos: avisa sobre quem JÁ recebeu)
+  if (podeEnviar()) await sinalDeVida();
   if (podeEnviar()) {
     try {
       const a = await enviarAcompanhamentos();
