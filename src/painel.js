@@ -194,10 +194,10 @@ export function startPainel(ctrl) {
       if (!cronToken || !same(req.headers['x-cron-token'] || '', cronToken)) return json(res, 403, { erro: 'token inválido' });
       let body = ''; for await (const ch of req) { body += ch; if (body.length > 16384) return json(res, 413, { erro: 'corpo grande demais' }); }
       let b; try { b = JSON.parse(body || '{}'); } catch { return json(res, 400, { erro: 'JSON inválido' }); }
-      const s = (k) => String(b[k] ?? '').trim().slice(0, 300);
+      const s = (k) => String(b[k] ?? '').trim().slice(0, ['url', 'utms', 'origem'].includes(k) ? 2000 : 300);
       if (!s('telefone').replace(/\D/g, '') && !s('email')) return json(res, 400, { erro: 'informe o telefone ou o e-mail do lead' });
       const campos = ['nome', 'sobrenome', 'telefone', 'email', 'empresa', 'cargo', 'aceitaWhatsapp', 'hotel', 'participante', 'acomodacao',
-        'cidade', 'chegada', 'saida', 'pessoas', 'transfer', 'aereo', 'origem'];
+        'cidade', 'chegada', 'saida', 'pessoas', 'transfer', 'aereo', 'origem', 'utms', 'url'];
       try { return json(res, 200, await ctrl.alertaFormulario(Object.fromEntries(campos.map((k) => [k, s(k)])))); }
       catch (e) { return json(res, 500, { ok: false, erro: e.message }); }
     }

@@ -364,16 +364,46 @@ function dadosFormulario(f) {
   ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
 }
 
+// ---- de onde veio o lead: formulário/LP, página e UTMs em linguagem de gente
+const FONTES = [
+  [/^(meta|meta_ads|facebook|fb|instagram|ig)$/i, 'Meta Ads (Facebook/Instagram)'], [/^tiktok/i, 'TikTok Ads'],
+  [/^(google|google_ads|adwords|gads)$/i, 'Google Ads'], [/^(email|e-mail|mautic|newsletter)$/i, 'E-mail marketing'],
+  [/^(whatsapp|wpp|botconversa)$/i, 'WhatsApp'], [/^linkedin/i, 'LinkedIn'], [/^youtube/i, 'YouTube'],
+];
+const MEIOS = [[/^(cpc|ppc|paid|pago|paid_social|ads?)$/i, 'anúncio pago'], [/^(organic|organico|orgânico|social)$/i, 'orgânico'],
+  [/^(email|e-mail)$/i, 'e-mail'], [/^lista_/i, (m) => 'lista ' + m.replace(/^lista_/i, '').replace(/_/g, ' ').toUpperCase()]];
+const traduz = (v, tabela) => { for (const [re, t] of tabela) if (re.test(v)) return typeof t === 'function' ? t(v) : t; return v.replace(/_/g, ' '); };
+/** "utm_source=x | utm_campaign=A | B | utm_content=y" → { utm_source: 'x', ... } (o valor pode ter " | ") */
+function lerUtms(txt) {
+  const u = {};
+  for (const par of String(txt || '').split(/\s*\|\s*(?=utm_[a-z]+=)/i)) { const i = par.indexOf('='); if (i > 0) u[par.slice(0, i).trim().toLowerCase()] = par.slice(i + 1).trim(); }
+  return u;
+}
+export function origemDoLead(f) {
+  const [form, utmsAntigo] = String(f.origem || '').split(' | UTMs: ');
+  const u = lerUtms(f.utms || utmsAntigo);
+  const formulario = (form || '').replace(/^Portal Abradilan\s*·\s*/i, '').trim() || 'Portal ABRADILAN';
+  let pagina = '';
+  try { if (f.url) { const x = new URL(f.url); pagina = x.host + (x.pathname === '/' ? '' : x.pathname); } } catch { /* url inválida */ }
+  let canal;
+  if (u.utm_source) canal = traduz(u.utm_source, FONTES) + (u.utm_medium ? ` · ${traduz(u.utm_medium, MEIOS)}` : '');
+  else canal = 'Acesso direto ou orgânico (sem UTM)';
+  return [
+    ['📝 Formulário', formulario], ['🔗 Página', pagina], ['📣 Origem', canal],
+    ['🎯 Campanha', u.utm_campaign], ['🖼️ Anúncio', u.utm_content], ['🔑 Termo', u.utm_term && !/^\d+$/.test(u.utm_term) ? u.utm_term : ''],
+  ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
+}
+
 // a mesma pessoa enviou formulário antes: avisa (e o lead continua com a mesma vendedora)
 const deNovo = (anterior) => (anterior ? `🔁 Este lead *enviou o formulário de novo* (o anterior foi em ${fmt(anterior)}).\n\n` : '');
 
 export function mensagemFormulario(f, vend, p = {}, anterior = null) {
   return `🚨 *NOVO LEAD — FORMULÁRIO PORTAL ABRADILAN* 🚨\n\n${vend.nome}, este atendimento é *seu* (rodízio).\n\n${deNovo(anterior)}`
-    + `Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}\n\n`
+    + `${origemDoLead(f)}\n\n${dadosFormulario(f)}\n\n`
     + `O lead já recebeu a confirmação automática. *Entre em contato o quanto antes!* 🤝${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 }
 export const mensagemFormularioCopia = (f, vend, p = {}, anterior = null) =>
-  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${deNovo(anterior)}Origem: ${f.origem || 'Portal Abradilan'}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
+  `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${deNovo(anterior)}${origemDoLead(f)}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 
 export async function alertaFormulario(f = {}, origem = 'n8n') {
   if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
