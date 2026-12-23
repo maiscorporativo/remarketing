@@ -35,6 +35,33 @@ export function lerOrigem(origem = '', hotel = '') {
   return { canal, pagina, hotel: h, utms: utms.trim() };
 }
 
+/** UTMs que estão no endereço da página ("https://...?utm_source=x&utm_campaign=y") → "utm_source=x | utm_campaign=y" */
+export function utmsDaUrl(url = '') {
+  try { return [...new URL(url).searchParams].filter(([k]) => /^utm_/i.test(k)).map(([k, v]) => `${k}=${v}`).join(' | '); } catch { return ''; }
+}
+
+/** Mídia de onde o lead veio, pelas UTMs (o valor da UTM pode ter " | ") */
+export function midiaDosUtms(utms = '') {
+  const u = {};
+  for (const par of String(utms).split(/\s*\|\s*(?=utm_[a-z]+=)/i)) { const i = par.indexOf('='); if (i > 0) u[par.slice(0, i).trim().toLowerCase()] = par.slice(i + 1).trim(); }
+  const src = (u.utm_source || '').toLowerCase();
+  let midia = 'direto';
+  if (/^(meta|meta_ads|facebook|fb|instagram|ig)$/.test(src)) midia = 'meta';
+  else if (/^tiktok/.test(src)) midia = 'tiktok';
+  else if (/^(google|google_ads|adwords|gads)$/.test(src)) midia = 'google';
+  else if (/^(email|e-mail|mautic|newsletter)$/.test(src)) midia = 'email';
+  else if (/^(whatsapp|wpp|botconversa)$/.test(src)) midia = 'whatsapp';
+  else if (src) midia = 'outras';
+  return { midia, campanha: u.utm_campaign || '', anuncio: u.utm_content || '' };
+}
+
+// correção única: Elza (19/12) e Elivan (21/12) vieram do Meta Ads, mas o portal não mandou as UTMs (estavam no endereço da página, registrado no Mautic)
+try {
+  const META = 'utm_source=meta_ads | utm_medium=cpc | utm_campaign=LEADS | Abradilan - LP | utm_content=ad card único | utm_id=120254819759720653 | utm_term=120254819759710653';
+  const fix = db.prepare("UPDATE formularios SET utms = ? WHERE telefone = ? AND (utms IS NULL OR utms = '')");
+  for (const tel of ['5591992477090', '5562991440952']) fix.run(META, tel);
+} catch { /* tabela ainda vazia */ }
+
 const telefonesEquipe = () => new Set([...config.acompanhamento.vendedoras, ...config.acompanhamento.copia].map((v) => phoneKey(v.phone)));
 /** envios de teste da própria equipe não entram nos números da diretoria */
 function ehTeste({ nome = '', sobrenome = '', empresa = '', telefone = '', pagina = '' }) {
@@ -53,7 +80,7 @@ export function registrarFormulario(f, { vendedora = null, leadId = null, repeti
   try {
     const o = lerOrigem(f.origem, f.hotel);
     const tel = String(f.telefone || '').replace(/\D/g, '');
-    ins.run(em, o.canal, o.pagina, o.hotel || null, o.utms || null, f.nome || null, f.sobrenome || null, tel || null, f.email || null,
+    ins.run(em, o.canal, o.pagina, o.hotel || null, o.utms || f.utms || utmsDaUrl(f.url) || null, f.nome || null, f.sobrenome || null, tel || null, f.email || null,
       f.empresa || null, f.cargo || null, f.participante || null, f.acomodacao || null, f.cidade || null, f.chegada || null,
       f.saida || null, f.pessoas || null, f.transfer || null, f.aereo || null, vendedora, leadId ?? null, repetido ? 1 : 0,
       ehTeste({ ...f, telefone: tel, pagina: o.pagina }) ? 1 : 0);
@@ -102,14 +129,14 @@ export function dadosDiretoria() {
       nome: `${c.nome || ''} ${c.sobrenome || ''}`.trim() || 'Sem nome', empresa: c.empresa || '', email: c.email || '', telefone: c.telefone || '',
       detalhe: String(c.email_origem || '').replace(/^\s*\[ABRADILAN\]\s*/i, ''), clique: iso(c.ultimo_clique),
       vendedora: c.vendedora || null, pediu: iso(c.alerta_em), convertido: iso(c.convertido_em), aviso: iso(c.acompanhamento_em),
-      crm: linkCrm(c.crm_contact_id, c.crm_deal_id),
+      crm: linkCrm(c.crm_contact_id, c.crm_deal_id), midia: 'email', campanha: '', anuncio: '',
     }));
   const forms = db.prepare('SELECT * FROM formularios WHERE teste = 0 ORDER BY em').all().map((f) => ({
     id: 'f' + f.id, canal: f.canal, em: iso(f.em),
     nome: `${f.nome || ''} ${f.sobrenome || ''}`.trim() || 'Sem nome', empresa: f.empresa || '', email: f.email || '', telefone: f.telefone || '',
     detalhe: f.pagina || '', hotel: f.hotel || '', utms: f.utms || '', cidade: f.cidade || '', pessoas: f.pessoas || '',
     participante: f.participante || '', chegada: f.chegada || '', saida: f.saida || '',
-    vendedora: f.vendedora || null, doRemarketing: !!f.lead_id, repetido: !!f.repetido,
+    vendedora: f.vendedora || null, doRemarketing: !!f.lead_id, repetido: !!f.repetido, ...midiaDosUtms(f.utms),
   }));
   // funil do remarketing: todos os que clicaram (para filtrar por período no navegador)
   const funil = db.prepare(`SELECT ultimo_clique, status, enviado_em, alerta_em, convertido_em FROM contatos

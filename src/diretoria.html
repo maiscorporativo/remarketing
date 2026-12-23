@@ -211,6 +211,7 @@ tr.click{cursor:pointer}
     <span class="range" id="range"><input type="date" id="de" aria-label="De"> até <input type="date" id="ate" aria-label="Até"></span>
   </div>
   <div class="fgroup" id="canais"><span class="flabel">Origem</span></div>
+  <div class="fgroup"><span class="flabel">Mídia</span><select id="midia" title="De onde veio o lead, pelas UTMs"><option value="">Todas</option></select></div>
   <div class="fgroup"><span class="flabel">Vendedora</span><select id="vend"><option value="">Todas</option></select></div>
 </div></div>
 
@@ -311,7 +312,7 @@ const CANAIS = [
 ];
 const CANAL = Object.fromEntries(CANAIS.map((c) => [c.key, c]));
 const SEM = '__sem';
-const st = { dados: null, periodo: '7', de: '', ate: '', canais: new Set(CANAIS.map((c) => c.key)), vend: '', tab: 'geral', busca: '', sit: '', limite: 50, tabelas: new Set() };
+const st = { dados: null, periodo: '7', de: '', ate: '', canais: new Set(CANAIS.map((c) => c.key)), vend: '', midia: '', tab: 'geral', busca: '', sit: '', limite: 50, tabelas: new Set() };
 { const h = location.hash.slice(1); if (['geral', 'vendedoras', 'leads'].includes(h)) st.tab = h; }
 
 // ------------------------------------------------------------ utilidades
@@ -341,6 +342,10 @@ const vendLabel = (v) => (v === SEM || !v ? 'Sem vendedora' : v);
 const iniciais = (n) => n === SEM ? '–' : n.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
 const svgEl = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">${inner}</svg>`;
 
+// ------------------------------------------------------------ mídia (UTMs)
+const MIDIAS = { meta: 'Meta Ads (Facebook/Instagram)', tiktok: 'TikTok Ads', google: 'Google Ads', email: 'E-mail marketing', whatsapp: 'WhatsApp', outras: 'Outras UTMs', direto: 'Direto / sem UTM' };
+const midiaLabel = (m) => MIDIAS[m] || MIDIAS.direto;
+
 // ------------------------------------------------------------ período e filtros
 function intervalo() {
   const t = hoje();
@@ -354,7 +359,7 @@ function intervalo() {
 }
 const noPeriodo = (iso, r) => { if (!iso) return false; const d = dia(iso); return d >= r.de && d <= r.ate; };
 function filtrar(r, { ignorarVend = false } = {}) {
-  return st.dados.leads.filter((l) => noPeriodo(l.em, r) && st.canais.has(l.canal)
+  return st.dados.leads.filter((l) => noPeriodo(l.em, r) && st.canais.has(l.canal) && (!st.midia || (l.midia || 'direto') === st.midia)
     && (ignorarVend || !st.vend || (st.vend === SEM ? !l.vendedora : l.vendedora === st.vend)));
 }
 function vendedoras(leads) {
@@ -651,7 +656,7 @@ function renderLeads() {
   $('#tabela').innerHTML = `<thead><tr><th>Quando</th><th>Lead</th><th>Origem</th><th>Detalhe</th><th>Vendedora</th><th>Situação</th><th>Abrir</th></tr></thead><tbody>`
     + (vis.map((l) => `<tr class="click" data-id="${esc(l.id)}"><td class="muted" style="white-space:nowrap">${dataHora(l.em)}</td>
       <td><b>${esc(l.nome)}</b>${l.empresa ? `<div class="muted">${esc(l.empresa)}</div>` : ''}</td>
-      <td><span class="badge"><i class="sw" style="background:${CANAL[l.canal].color}"></i>${CANAL[l.canal].label}</span></td>
+      <td><span class="badge"><i class="sw" style="background:${CANAL[l.canal].color}"></i>${CANAL[l.canal].label}</span><div class="muted" style="font-size:12px;margin-top:4px">${esc(midiaLabel(l.midia))}</div></td>
       <td class="muted">${esc(l.hotel || l.detalhe)}</td>
       <td>${l.vendedora ? esc(l.vendedora) : '<span class="muted">Sem vendedora</span>'}</td>
       <td>${flags(l) || '<span class="muted">–</span>'}</td>
@@ -664,7 +669,7 @@ function abrir(id) {
   const l = st.dados.leads.find((x) => x.id === id); if (!l) return;
   const linhas = [['Origem', `${CANAL[l.canal].label} · ${CANAL[l.canal].sub}`], ['Chegou em', dataHora(l.em)], ['Vendedora', vendLabel(l.vendedora)], ['Empresa', l.empresa], ['E-mail', l.email], ['WhatsApp', l.telefone ? '+' + l.telefone : ''],
     [l.canal === 'remarketing' ? 'E-mail clicado' : 'Página', l.detalhe], ['Clique no e-mail', dataHora(l.clique)], ['Hotel', l.hotel], ['Participará como', l.participante], ['Cidade', l.cidade], ['Pessoas', l.pessoas],
-    ['Chegada', l.chegada], ['Saída', l.saida], ['Pediu atendimento', dataHora(l.pediu)], ['Converteu', dataHora(l.convertido)], ['Aviso do dia seguinte', dataHora(l.aviso)], ['UTMs', l.utms]].filter(([, v]) => v);
+    ['Chegada', l.chegada], ['Saída', l.saida], ['Pediu atendimento', dataHora(l.pediu)], ['Converteu', dataHora(l.convertido)], ['Aviso do dia seguinte', dataHora(l.aviso)], ['Mídia', midiaLabel(l.midia)], ['Campanha', l.campanha], ['Anúncio', l.anuncio], ['UTMs', l.utms]].filter(([, v]) => v);
   $('#dBody').innerHTML = `<h3 id="dTitle">${esc(l.nome)}</h3><span class="badge"><i class="sw" style="background:${CANAL[l.canal].color}"></i>${CANAL[l.canal].label}</span> ${flags(l)}
     <dl>${linhas.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="act">${wa(l.telefone) ? `<a href="${wa(l.telefone)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : ''}${l.crm ? `<a href="${esc(l.crm)}" target="_blank" rel="noopener">🔗 Abrir no CRM</a>` : ''}</div>`;
@@ -675,8 +680,8 @@ $('#drawer .bg').addEventListener('click', fechar); $('#drawer .x').addEventList
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
 $('#csv').addEventListener('click', () => {
   const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Quando', 'Nome', 'Empresa', 'E-mail', 'WhatsApp', 'Origem', 'Detalhe', 'Hotel', 'Vendedora', 'Pediu atendimento', 'Converteu', 'Enviou de novo', 'CRM'];
-  const rows = leadsTabela().map((l) => [dataHora(l.em), l.nome, l.empresa, l.email, l.telefone, CANAL[l.canal].label, l.detalhe, l.hotel, vendLabel(l.vendedora), dataHora(l.pediu), dataHora(l.convertido), l.repetido ? 'sim' : '', l.crm]);
+  const head = ['Quando', 'Nome', 'Empresa', 'E-mail', 'WhatsApp', 'Origem', 'Mídia', 'Campanha', 'Detalhe', 'Hotel', 'Vendedora', 'Pediu atendimento', 'Converteu', 'Enviou de novo', 'CRM'];
+  const rows = leadsTabela().map((l) => [dataHora(l.em), l.nome, l.empresa, l.email, l.telefone, CANAL[l.canal].label, midiaLabel(l.midia), l.campanha, l.detalhe, l.hotel, vendLabel(l.vendedora), dataHora(l.pediu), dataHora(l.convertido), l.repetido ? 'sim' : '', l.crm]);
   const blob = new Blob(['﻿' + [head, ...rows].map((r) => r.map(c).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `leads-abradilan-${hoje()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
@@ -706,6 +711,7 @@ $$('#periodo button').forEach((b) => b.addEventListener('click', () => {
 $('#de').addEventListener('change', (e) => { st.de = e.target.value; render(); });
 $('#ate').addEventListener('change', (e) => { st.ate = e.target.value; render(); });
 $('#vend').addEventListener('change', (e) => { st.vend = e.target.value; render(); });
+$('#midia').addEventListener('change', (e) => { st.midia = e.target.value; st.limite = 50; render(); });
 $$('nav.tabs button').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.tab; render(); }));
 $$('[data-goto]').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.goto; render(); }));
 $('#busca').addEventListener('input', (e) => { st.busca = e.target.value; st.limite = 50; renderLeads(); });
@@ -741,6 +747,11 @@ async function carregar() {
     sel.innerHTML = '<option value="">Todas</option>' + nomes.map((v) => `<option value="${esc(v)}">${esc(vendLabel(v))}</option>`).join('');
     sel.value = nomes.includes(atual) ? atual : '';
     st.vend = sel.value;
+    // mídias presentes nos dados, com a contagem (sem filtro de período)
+    const cont = {}; for (const l of st.dados.leads) { const m = l.midia || 'direto'; cont[m] = (cont[m] || 0) + 1; }
+    const selM = $('#midia');
+    selM.innerHTML = '<option value="">Todas</option>' + Object.keys(MIDIAS).filter((m) => cont[m]).map((m) => `<option value="${m}">${esc(MIDIAS[m])} (${cont[m]})</option>`).join('');
+    selM.value = cont[st.midia] ? st.midia : ''; st.midia = selM.value;
     $('#live').innerHTML = `<i></i><span>Ao vivo · atualizado às ${new Date(st.dados.geradoEm).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })}</span>`;
     render();
   } catch (e) {

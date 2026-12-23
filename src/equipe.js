@@ -13,7 +13,7 @@ import { db, getState, setState } from './db.js';
 import { enviarTextoEquipe } from './senders.js';
 import { registrar } from './eventos.js';
 import { toWhatsapp, phoneKey } from './phone.js';
-import { registrarFormulario } from './diretoria.js';
+import { registrarFormulario, utmsDaUrl } from './diretoria.js';
 
 for (const sql of [
   'ALTER TABLE contatos ADD COLUMN vendedora TEXT',
@@ -392,7 +392,7 @@ function lerUtms(txt) {
 }
 export function origemDoLead(f) {
   const [form, utmsAntigo] = String(f.origem || '').split(' | UTMs: ');
-  const u = lerUtms(f.utms || utmsAntigo);
+  const u = lerUtms(f.utms || utmsAntigo || utmsDaUrl(f.url));
   const formulario = (form || '').replace(/^Portal Abradilan\s*·\s*/i, '').trim() || 'Portal ABRADILAN';
   let pagina = '';
   try { if (f.url) { const x = new URL(f.url); pagina = x.host + (x.pathname === '/' ? '' : x.pathname); } } catch { /* url inválida */ }
