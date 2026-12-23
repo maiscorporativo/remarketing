@@ -416,7 +416,21 @@ export function mensagemFormulario(f, vend, p = {}, anterior = null) {
 export const mensagemFormularioCopia = (f, vend, p = {}, anterior = null) =>
   `📋 *Página de Cadastro Hospedagem Abradilan Conexão Farma 2027*\n\nAtendimento direcionado para *${vend.nome}* (rodízio).\n\n${deNovo(anterior)}${origemDoLead(f)}\n\n${dadosFormulario(f)}${comLinks({ ...p, telefone: p.telefone || f.telefone })}`;
 
+/** Modo teste: "teste" no nome, sobrenome ou empresa → o aviso vai só para o responsável, sem rodízio e sem dona */
+const ehTesteFormulario = (f) => /\bteste\b/i.test(`${f.nome || ''} ${f.sobrenome || ''} ${f.empresa || ''}`);
+
 export async function alertaFormulario(f = {}, origem = 'n8n') {
+  if (ehTesteFormulario(f)) {
+    const para = equipeUnica(config.acompanhamento.cargaInicialPara);
+    if (!para) return { ok: false, teste: true, erro: 'CARGA_INICIAL_PARA não configurado' };
+    const p = { lead_id: null, nome: f.nome, sobrenome: f.sobrenome, telefone: toWhatsapp(f.telefone) || String(f.telefone || '').replace(/\D/g, '') };
+    const texto = '🧪 *TESTE — não foi para as vendedoras*\n\n' + mensagemFormulario(f, { nome: '(vendedora da vez)' }, p);
+    try { await enviarTextoEquipe(para.phone, texto); }
+    catch (e) { registrar({ nivel: 'erro', servico: 'botconversa', acao: 'Teste de formulário', p, mensagem: `Não chegou para ${para.nome}: ${e.motivo || e.message}`, origem }); return { ok: false, teste: true }; }
+    registrarFormulario(f, { vendedora: null }); // fica marcado como teste: fora dos números da diretoria
+    registrar({ nivel: 'ok', servico: 'botconversa', acao: 'Teste de formulário', p, mensagem: `${f.origem || 'Portal'} → só para ${para.nome} (modo teste: sem rodízio)`, origem });
+    return { ok: true, teste: true, para: para.nome };
+  }
   if (!vendedoras().length) throw new Error('nenhuma vendedora configurada');
   // o mesmo envio repetido (duplo clique, n8n repetindo a chamada) não gera alerta em dobro
   const chave = 'form:' + (phoneKey(f.telefone) || String(f.email || '').toLowerCase());
