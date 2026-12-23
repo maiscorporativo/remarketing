@@ -124,15 +124,26 @@ async function enviarCopias(p, texto, acao, vend, origem) {
   return ok;
 }
 
-function dadosLead(p) {
+function dadosLead(p, comEmail = true) {
   const nome = `${p.nome || ''} ${p.sobrenome || ''}`.trim() || 'Sem nome';
   return [
     `👤 *Nome:* ${nome}`,
     p.empresa ? `🏢 *Empresa:* ${p.empresa}` : null,
     `📞 *WhatsApp:* ${p.telefone ? '+' + String(p.telefone).replace(/^\+/, '') : 'Não informado'}`,
     p.email ? `✉️ *E-mail:* ${p.email}` : null,
-    p.email_origem ? `📧 *Clicou no e-mail:* ${p.email_origem}` : null,
+    comEmail && p.email_origem ? `📧 *Clicou no e-mail:* ${p.email_origem}` : null,
   ].filter(Boolean).join('\n');
+}
+
+/** De onde veio o lead do remarketing: mesmo padrão do bloco de origem dos formulários do portal */
+const utc = (s) => (s && !/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? String(s).replace(' ', 'T') + 'Z' : s);
+function origemRemarketing(p) {
+  return [
+    ['📣 Origem', 'Remarketing · E-mail marketing (Mautic)'],
+    ['📧 E-mail clicado', p.email_origem],
+    ['🕒 Clicou em', p.ultimo_clique ? fmt(utc(p.ultimo_clique)) : ''],
+    ['💬 WhatsApp automático', p.enviado_em ? fmt(p.enviado_em) : ''],
+  ].filter(([, v]) => v).map(([k, v]) => `*${k}:* ${v}`).join('\n');
 }
 
 /** Links clicáveis no WhatsApp: o negócio no CRM e a conversa direta com o lead */
@@ -202,15 +213,15 @@ export async function alertaLead({ nome = '', sobrenome = '', telefone = '' } = 
 export function mensagemVendedora(p, vend) {
   return `📌 *ACOMPANHAMENTO — REMARKETING ABRADILAN*\n\n${vend.nome}, este lead é *seu* (rodízio).\n\n`
     + `Ele clicou no e-mail das hospedagens da *ABRADILAN Conexão Farma 2027* e ainda não fez a reserva.\n\n`
-    + `${dadosLead(p)}\n\n`
+    + `${origemRemarketing(p)}\n\n${dadosLead(p, false)}\n\n`
     + (p.alerta_em ? `🙋 Ele já pediu atendimento em ${fmt(p.alerta_em)}.\n` : '')
-    + `⏰ Recebeu uma mensagem automática via WhatsApp${p.enviado_em ? ` em ${fmt(p.enviado_em)}` : ''}. *Entre em contato para não esfriar o lead!*\n`
+    + `⏰ *Entre em contato para não esfriar o lead!*\n`
     + `O negócio já está no CRM.${comLinks(p)}`;
 }
 export function mensagemCopia(p, vend) {
-  return `📋 *Cópia — acompanhamento Remarketing ABRADILAN*\n\nLead direcionado para *${vend.nome}* (rodízio).\n\n${dadosLead(p)}\n\n`
+  return `📋 *Cópia — acompanhamento Remarketing ABRADILAN*\n\nLead direcionado para *${vend.nome}* (rodízio).\n\n${origemRemarketing(p)}\n\n${dadosLead(p, false)}\n\n`
     + (p.alerta_em ? `🙋 Ele já pediu atendimento em ${fmt(p.alerta_em)}.\n` : '')
-    + `⏰ Recebeu uma mensagem automática via WhatsApp${p.enviado_em ? ` em ${fmt(p.enviado_em)}` : ''}.${comLinks(p)}`;
+    + `${comLinks(p).replace(/^\n+/, '')}`;
 }
 
 /** Leads que devem receber o aviso agora (antes da hora do dia, nenhum) */
